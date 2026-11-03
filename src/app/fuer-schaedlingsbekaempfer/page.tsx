@@ -704,30 +704,6 @@ export default function PartnerPage() {
                 {/* 2 ─ VORTEILE — Stripe-style tabbed drag-carousel */}
                 <VorteileCarousel />
 
-                {/* 3 ─ UNSERE WERTE */}
-                <section style={{ padding: '80px 0', background: '#e8edf2', borderTop: '1px solid #e5e7eb' }}>
-                    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
-                        <p style={{ fontSize: '12px', fontWeight: 700, color: '#C8102E', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '12px' }}>Unsere Werte</p>
-                        <h2 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: 'clamp(1.7rem, 3vw, 2.4rem)', textTransform: 'uppercase', color: '#1E293B', marginBottom: '48px' }}>Ihr Erfolg ist unser Ziel</h2>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '40px' }}>
-                            {[
-                                { title: 'Zuverlässigkeit', desc: 'Wir vermitteln nur qualifizierte Aufträge, die perfekt zu Ihren Anforderungen passen.', svg: <svg width="22" height="22" fill="none" stroke="#C8102E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> },
-                                { title: 'Qualität', desc: 'Transparente Prozesse und hochwertige Kundenanfragen sichern Ihren langfristigen Erfolg.', svg: <svg width="22" height="22" fill="none" stroke="#C8102E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg> },
-                                { title: 'Flexibilität', desc: 'Sie entscheiden selbst, welche Aufträge Sie annehmen — ganz nach Ihren Kapazitäten.', svg: <svg width="22" height="22" fill="none" stroke="#C8102E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg> },
-                                { title: 'Partnerschaft', desc: 'Gemeinsam optimieren wir unsere Plattform, um Ihnen das Arbeiten zu erleichtern.', svg: <svg width="22" height="22" fill="none" stroke="#C8102E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg> },
-                            ].map(item => (
-                                <div key={item.title} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                                    <div style={{ width: '50px', height: '50px', border: '1px solid #d1d5db', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff' }}>
-                                        {item.svg}
-                                    </div>
-                                    <h3 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: '18px', color: '#1E293B', textTransform: 'uppercase', margin: 0 }}>{item.title}</h3>
-                                    <p style={{ fontSize: '14px', color: '#64748b', lineHeight: 1.75, margin: 0 }}>{item.desc}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
                 {/* 4 ─ SO FUNKTIONIERT'S */}
                 <section style={{ padding: '80px 0', background: '#fff', borderTop: '1px solid #f1f5f9' }}>
                     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>

@@ -466,19 +466,6 @@ export default function Header() {
                     <div className="w-10 h-1 bg-slate-200 rounded-full" />
                 </div>
 
-                <button
-                    onClick={() => setMobileOpen(false)}
-                    className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 bg-transparent border-none cursor-pointer"
-                >
-                    <svg width="24" height="24" fill="none" stroke="#64748b" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-
-                {/* Drag handle / Ручка */}
-                <div className="flex justify-center pt-3 pb-1">
-                    <div className="w-10 h-1 bg-slate-200 rounded-full" />
-                </div>
 
                 <div className="px-5 pt-2 pb-8">
                     {isDashboard && (
