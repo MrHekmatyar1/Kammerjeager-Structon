@@ -128,13 +128,17 @@ export default function Header() {
     };
 
     useEffect(() => {
-        const isSpecialRoute = /^\/(geschaeftskunden|ueber-uns|kunden|dashboard|fuer-schaedlingsbekaempfer|auth|api|favicon\.ico|robots\.txt|sitemap\.xml)(\/|$)/.test(pathname);
-        if (!isSpecialRoute) {
+        // Routes that are NOT a city/service page — "Privatkunden" must never link to them
+        // (e.g. /admin, /dashboard, legal pages), otherwise the user is stuck in the portal.
+        const SPECIAL_ROUTE = /^\/(geschaeftskunden|ueber-uns|kunden|dashboard|admin|partner|fuer-schaedlingsbekaempfer|agb|agb-partner|datenschutz|impressum|auth|api|favicon\.ico|robots\.txt|sitemap\.xml)(\/|$)/;
+        if (!SPECIAL_ROUTE.test(pathname)) {
             setLastCityPath(pathname);
             sessionStorage.setItem('lastCityPath', pathname);
         } else {
             const stored = sessionStorage.getItem('lastCityPath');
-            if (stored) setLastCityPath(stored);
+            // ignore stale values that were saved by an older version (e.g. "/admin/masters")
+            if (stored && !SPECIAL_ROUTE.test(stored)) setLastCityPath(stored);
+            else setLastCityPath('/');
         }
     }, [pathname]);
 
