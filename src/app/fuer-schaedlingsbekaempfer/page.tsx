@@ -448,14 +448,25 @@ function PartnerForm() {
                         {PARTNER_DOC_TYPES.map(d => (
                             <div key={d.key}>
                                 <label style={lbl}>{d.label} <span style={{ color: '#C8102E' }}>*</span></label>
+                                {/* Custom file picker so the texts are always German (native input follows browser language) */}
                                 <input
+                                    id={`doc-${d.key}`}
                                     type="file"
                                     accept={PARTNER_DOC_ACCEPT}
-                                    required
                                     onChange={e => setFiles(p => ({ ...p, [d.key]: e.target.files?.[0] || null }))}
-                                    className="file:mr-3 file:border-0 file:bg-[#1E293B] file:text-white file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:uppercase file:tracking-wider file:cursor-pointer"
-                                    style={{ ...inp, padding: '8px 14px', cursor: 'pointer' }}
+                                    className="sr-only"
                                 />
+                                <label
+                                    htmlFor={`doc-${d.key}`}
+                                    style={{ ...inp, padding: '8px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: 0 }}
+                                >
+                                    <span style={{ background: '#1E293B', color: '#fff', padding: '6px 12px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                                        {files[d.key] ? 'Datei ändern' : 'Datei auswählen'}
+                                    </span>
+                                    <span style={{ fontSize: '14px', color: files[d.key] ? '#374151' : '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {files[d.key]?.name || 'Keine Datei ausgewählt'}
+                                    </span>
+                                </label>
                             </div>
                         ))}
                     </>
