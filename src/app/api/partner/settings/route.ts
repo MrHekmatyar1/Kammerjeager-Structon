@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { createClient } from '@supabase/supabase-js';
 import { isPartnerVerified, flagUserVerified } from '@/lib/partnerVerification';
+import { notifyAdminTelegram, escapeTelegramHtml as esc } from '@/lib/telegram';
+import { SITE } from '@/lib/site.config';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -101,6 +103,16 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ error: 'Fehler beim Erstellen des Profils: ' + insertError.message }, { status: 500 });
             }
             
+            // Admin heads-up: a new partner account exists that still needs a document check
+            if (!verified) {
+                await notifyAdminTelegram(
+                    `<b>Neuer Partner-Account – noch nicht freigeschaltet</b>\n\n` +
+                    `<b>E-Mail:</b> ${esc(user.email)}\n` +
+                    (name ? `<b>Name:</b> ${esc(name)}\n` : '') +
+                    `\nNachweise noch prüfen bzw. anfordern.\n<a href="${SITE.url}/admin/partner">Partner-Prüfung öffnen</a>`
+                );
+            }
+
             return NextResponse.json({ success: true });
         }
 

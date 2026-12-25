@@ -32,3 +32,23 @@ export async function sendTelegramMessage(chatId: string, message: string) {
         return false;
     }
 }
+
+/** Escape user input before putting it into an HTML-formatted Telegram message. */
+export function escapeTelegramHtml(value: unknown): string {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+/** Send a message to the admin chat (ADMIN_TELEGRAM_CHAT_ID). Never throws. */
+export async function notifyAdminTelegram(message: string) {
+    const adminChatId = process.env.ADMIN_TELEGRAM_CHAT_ID;
+    if (!adminChatId) return false;
+    try {
+        return await sendTelegramMessage(adminChatId, message);
+    } catch (e) {
+        console.error('[Admin TG Error]:', e);
+        return false;
+    }
+}

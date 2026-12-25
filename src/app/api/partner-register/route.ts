@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES } from '@/lib/partnerDocs';
+import { notifyAdminTelegram, escapeTelegramHtml as esc } from '@/lib/telegram';
+import { SITE } from '@/lib/site.config';
 
 // Initialize Supabase — add your keys to .env.local:
 // NEXT_PUBLIC_SUPABASE_URL=...
@@ -98,6 +100,20 @@ export async function POST(req: NextRequest) {
                 // Save to fallback JSON file if Supabase fails
                 await saveFallback(body);
             }
+
+            // Tell the admin that documents are waiting for manual review
+            await notifyAdminTelegram(
+                (typ === 'schaedlingsbekaempfer'
+                    ? `<b>Neue Partner-Anfrage – Nachweise prüfen</b>\n\n`
+                    : `<b>Neue Kooperationsanfrage</b>\n\n`) +
+                `<b>Name:</b> ${esc(name)}\n` +
+                (firma ? `<b>Firma:</b> ${esc(firma)}\n` : '') +
+                `<b>E-Mail:</b> ${esc(email)}\n` +
+                `<b>Telefon:</b> ${esc(telefon)}\n` +
+                (plz ? `<b>PLZ:</b> ${esc(plz)}\n` : '') +
+                (docsNote ? `<b>Nachweise:</b> Gewerbeanmeldung, Sachkundenachweis, Haftpflicht hochgeladen\n` : '') +
+                `\n<a href="${SITE.url}/admin/partner">Jetzt prüfen</a>`
+            );
         } else {
             // No Supabase — save to fallback JSON file locally
             await saveFallback(body);
