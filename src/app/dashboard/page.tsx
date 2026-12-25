@@ -286,23 +286,25 @@ export default function DashboardMarketplace() {
 
             {/* ── Modal: Lead Detail / Accept ──────────────────────────────── */}
             {selectedLead && !showRejectModal && (
-                <div className="fixed top-[68px] inset-x-0 bottom-0 h-[calc(100dvh-68px)] bg-slate-900/30 dark:bg-black/50 flex items-start justify-center z-[1000] px-[16px] pt-[12px] pb-[36px] box-border backdrop-blur-sm">
-                    <div className="no-scrollbar bg-white dark:bg-[#111111] w-full max-w-[540px] rounded-[16px] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-68px-48px)] overflow-y-auto border border-transparent dark:border-[#2a2a2a]">
+                <div className="fixed top-[68px] inset-x-0 bottom-0 h-[calc(100dvh-68px)] bg-slate-900/30 dark:bg-black/50 flex items-center justify-center z-[1000] px-[16px] py-[16px] box-border backdrop-blur-sm">
+                    <div className="no-scrollbar bg-white dark:bg-[#111111] w-full max-w-[440px] rounded-[14px] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-68px-32px)] overflow-y-auto border border-transparent dark:border-[#2a2a2a]">
 
                         {/* Modal Header */}
-                        <div className="px-[20px] py-[16px] border-b border-slate-200 dark:border-[#2a2a2a] flex justify-between items-center bg-white dark:bg-[#111111]">
+                        <div className="px-[16px] py-[12px] border-b border-slate-200 dark:border-[#2a2a2a] flex justify-between items-center bg-white dark:bg-[#111111]">
                             <div>
-                                <h2 className="text-[18px] font-extrabold text-slate-900 dark-header-text m-0">Auftragsdetails</h2>
-                                <p className="text-slate-500 dark-subtext text-[13px] mt-[4px] mb-0">
+                                <div className="font-heading font-black uppercase text-slate-900 dark-header-text tracking-tight" style={{ fontSize: '19px', lineHeight: 1.1, margin: 0 }}>
+                                    Auftragsdetails
+                                </div>
+                                <div className="text-slate-500 dark-subtext" style={{ fontSize: '12px', lineHeight: 1.35, marginTop: '3px' }}>
                                     {selectedLead.schaedling} · PLZ {selectedLead.plz} · {timeAgo(selectedLead.created_at)}
-                                </p>
+                                </div>
                             </div>
-                            <button onClick={() => setSelectedLead(null)} className="bg-transparent border-none text-[24px] cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 leading-none p-[4px]">×</button>
+                            <button onClick={() => setSelectedLead(null)} className="bg-transparent border-none text-[20px] cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 leading-none p-[4px]">×</button>
                         </div>
 
                         {/* Lead Details */}
-                        <div className="px-[20px] py-[16px] bg-slate-50 dark:bg-[#161616] border-b border-slate-200 dark:border-[#2a2a2a]">
-                            <div className="grid grid-cols-2 gap-[10px]">
+                        <div className="px-[16px] py-[12px] bg-slate-50 dark:bg-[#161616] border-b border-slate-200 dark:border-[#2a2a2a]">
+                            <div className="grid grid-cols-2 gap-[7px]">
                                 {[
                                     { label: 'Schädling', value: selectedLead.schaedling },
                                     { label: 'PLZ', value: selectedLead.plz },
@@ -313,55 +315,55 @@ export default function DashboardMarketplace() {
                                     { label: 'Fläche', value: selectedLead.flaeche },
                                     { label: 'Zugang', value: selectedLead.zugang },
                                 ].filter(f => f.value).map(f => (
-                                    <div key={f.label} className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[8px] px-[12px] py-[9px]">
-                                        <div className="text-[11px] text-slate-400 dark-subtext font-bold uppercase tracking-[0.05em] mb-[2px]">{f.label}</div>
-                                        <div className="text-[14px] text-slate-900 dark-header-text font-semibold">{f.value}</div>
+                                    <div key={f.label} className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[7px] px-[10px] py-[7px]">
+                                        <div className="text-[10px] text-slate-400 dark-subtext font-bold uppercase tracking-[0.05em] mb-[1px]">{f.label}</div>
+                                        <div className="text-[14px] text-slate-900 dark-header-text font-semibold leading-snug">{f.value}</div>
                                     </div>
                                 ))}
                             </div>
                             {selectedLead.zugang_beschreibung && (
-                                <div className="mt-[10px] bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[8px] px-[12px] py-[9px]">
-                                    <div className="text-[11px] text-slate-400 dark-subtext font-bold uppercase mb-[2px]">Zugangsbeschreibung</div>
-                                    <div className="text-[14px] text-slate-900 dark-header-text">{selectedLead.zugang_beschreibung}</div>
+                                <div className="mt-[7px] bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[7px] px-[10px] py-[7px]">
+                                    <div className="text-[10px] text-slate-400 dark-subtext font-bold uppercase mb-[1px]">Zugangsbeschreibung</div>
+                                    <div className="text-[14px] text-slate-900 dark-header-text leading-snug">{selectedLead.zugang_beschreibung}</div>
                                 </div>
                             )}
                         </div>
 
                         {/* Legal agreement */}
-                        <div className="px-[20px] py-[16px] border-b border-slate-200 dark:border-[#2a2a2a] bg-white dark:bg-[#111111]">
-                            <div className="bg-white dark:bg-[#161616] border border-slate-300 dark:border-[#2a2a2a] rounded-[8px] px-[14px] py-[12px] mb-[14px]">
+                        <div className="px-[16px] py-[12px] border-b border-slate-200 dark:border-[#2a2a2a] bg-white dark:bg-[#111111]">
+                            <div className="bg-white dark:bg-[#161616] border border-slate-300 dark:border-[#2a2a2a] rounded-[7px] px-[12px] py-[10px] mb-[10px]">
                                 <div className="text-[13px] font-bold text-slate-900 dark-header-text mb-[4px]">Rechtliche Vereinbarung</div>
-                                <p className="text-[13px] text-slate-600 dark-subtext leading-[1.55] m-0">
+                                <div className="text-[13px] text-slate-600 dark-subtext leading-[1.45]">
                                     Durch Annahme verpflichten Sie sich, im Falle einer prozentualen Provision die Abrechnung zwingend über die <strong>Stripe-Zahlungsfunktion</strong> des Portals abzuwickeln, damit unsere Provision automatisch einbehalten wird.
                                     Bei Barzahlungen unter Umgehung des Systems oder Falschangaben wird eine <strong className="text-red-700 dark:text-red-500">Vertragsstrafe von 280 € + entgangene Provision</strong> fällig.
-                                </p>
+                                </div>
                             </div>
-                            <label className="flex items-start gap-[10px] cursor-pointer">
+                            <label className="flex items-start gap-[8px] cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={agreed}
                                     onChange={e => setAgreed(e.target.checked)}
-                                    className="mt-[2px] w-[16px] h-[16px] accent-[#C8102E] shrink-0"
+                                    className="mt-[2px] w-[14px] h-[14px] accent-[#C8102E] shrink-0"
                                 />
-                                <span className="text-[13px] text-slate-900 dark-header-text font-medium leading-[1.45]">
+                                <span className="text-[11.5px] text-slate-900 dark-header-text font-medium leading-[1.4]">
                                     Ich akzeptiere die Bedingungen und bestätige, Provisions-Leads korrekt über Stripe abzurechnen.
                                 </span>
                             </label>
                         </div>
 
                         {/* Action buttons */}
-                        <div className="px-[20px] py-[16px] flex gap-[12px] justify-end bg-white dark:bg-[#111111]">
+                        <div className="px-[16px] py-[11px] flex gap-[8px] justify-end bg-white dark:bg-[#111111]">
                             <button
                                 onClick={() => setShowRejectModal(true)}
                                 disabled={actionLoading}
-                                className="bg-white dark:bg-[#161616] text-slate-500 dark-header-text border border-slate-200 dark:border-[#2a2a2a] hover:bg-slate-500 dark:hover:bg-slate-700 hover:text-white dark:hover:text-white hover:border-slate-500 px-[20px] py-[10px] rounded-lg text-[14px] font-semibold transition-all duration-300 ease-in-out cursor-pointer"
+                                className="bg-white dark:bg-[#161616] text-slate-500 dark-header-text border border-slate-200 dark:border-[#2a2a2a] hover:bg-slate-500 dark:hover:bg-slate-700 hover:text-white dark:hover:text-white hover:border-slate-500 px-[15px] py-[7px] rounded-lg text-[13px] font-semibold transition-all duration-300 ease-in-out cursor-pointer"
                             >
                                 Ablehnen
                             </button>
                             <button
                                 disabled={!agreed || actionLoading}
                                 onClick={handleAccept}
-                                className="btn-color-hover bg-[#C8102E] text-white border border-transparent px-[24px] py-[10px] rounded-lg text-[14px] font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="btn-color-hover bg-[#C8102E] text-white border border-transparent px-[18px] py-[7px] rounded-lg text-[13px] font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {actionLoading ? 'Wird verarbeitet...' : 'Auftrag annehmen'}
                             </button>
@@ -372,19 +374,21 @@ export default function DashboardMarketplace() {
 
             {/* ── Modal: Reject Reason ─────────────────────────────────────── */}
             {selectedLead && showRejectModal && (
-                <div className="fixed top-[68px] inset-x-0 bottom-0 h-[calc(100dvh-68px)] bg-slate-900/30 dark:bg-black/50 flex items-start justify-center z-[1001] px-[16px] pt-[12px] pb-[36px] box-border backdrop-blur-sm">
-                    <div className="no-scrollbar bg-white dark:bg-[#111111] w-full max-w-[420px] rounded-[16px] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-68px-48px)] overflow-y-auto border border-transparent dark:border-[#2a2a2a]">
-                        <div className="px-[20px] py-[16px] border-b border-slate-200 dark:border-[#2a2a2a]">
-                            <h2 className="text-[18px] font-extrabold text-slate-900 dark-header-text m-0">Auftrag ablehnen</h2>
+                <div className="fixed top-[68px] inset-x-0 bottom-0 h-[calc(100dvh-68px)] bg-slate-900/30 dark:bg-black/50 flex items-center justify-center z-[1001] px-[16px] py-[16px] box-border backdrop-blur-sm">
+                    <div className="no-scrollbar bg-white dark:bg-[#111111] w-full max-w-[380px] rounded-[14px] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.25)] max-h-[calc(100dvh-68px-32px)] overflow-y-auto border border-transparent dark:border-[#2a2a2a]">
+                        <div className="px-[16px] py-[12px] border-b border-slate-200 dark:border-[#2a2a2a]">
+                            <div className="font-heading font-black uppercase text-slate-900 dark-header-text tracking-tight" style={{ fontSize: '19px', lineHeight: 1.1, margin: 0 }}>
+                                Auftrag ablehnen
+                            </div>
                         </div>
-                        <div className="px-[20px] py-[16px]">
-                            <label className="block text-[13px] text-slate-600 dark-header-text font-semibold mb-[8px]">
+                        <div className="px-[16px] py-[12px]">
+                            <label className="block text-[13px] text-slate-600 dark-header-text font-semibold mb-[6px]">
                                 Grund (optional)
                             </label>
                             <select
                                 value={rejectReason}
                                 onChange={e => setRejectReason(e.target.value)}
-                                className="w-full px-[14px] py-[10px] border border-slate-300 dark:border-[#2a2a2a] rounded-[8px] text-[14px] font-sans outline-none mb-[20px] bg-white dark:bg-[#161616] text-slate-900 dark-header-text focus:border-slate-400 dark:focus:border-slate-500"
+                                className="w-full px-[12px] py-[8px] border border-slate-300 dark:border-[#2a2a2a] rounded-[7px] text-[13px] font-sans outline-none mb-[14px] bg-white dark:bg-[#161616] text-slate-900 dark-header-text focus:border-slate-400 dark:focus:border-slate-500"
                             >
                                 <option value="">Kein Grund angeben</option>
                                 <option value="Keine Kapazität">Keine Kapazität</option>
@@ -392,18 +396,18 @@ export default function DashboardMarketplace() {
                                 <option value="Nicht meine Spezialisierung">Nicht meine Spezialisierung</option>
                                 <option value="Urlaub / Krankheit">Urlaub / Krankheit</option>
                             </select>
-                            <div className="flex gap-[12px] justify-end">
+                            <div className="flex gap-[8px] justify-end">
                                 <button
                                     onClick={() => setShowRejectModal(false)}
                                     disabled={actionLoading}
-                                    className="bg-white dark:bg-[#161616] text-slate-500 dark-header-text border border-slate-200 dark:border-[#2a2a2a] hover:bg-slate-500 dark:hover:bg-slate-700 hover:text-white dark:hover:text-white hover:border-slate-500 px-[20px] py-[10px] rounded-lg text-[14px] font-semibold transition-all duration-300 ease-in-out cursor-pointer"
+                                    className="bg-white dark:bg-[#161616] text-slate-500 dark-header-text border border-slate-200 dark:border-[#2a2a2a] hover:bg-slate-500 dark:hover:bg-slate-700 hover:text-white dark:hover:text-white hover:border-slate-500 px-[15px] py-[7px] rounded-lg text-[13px] font-semibold transition-all duration-300 ease-in-out cursor-pointer"
                                 >
                                     Zurück
                                 </button>
                                 <button
                                     onClick={handleReject}
                                     disabled={actionLoading}
-                                    className="bg-slate-900 dark:bg-slate-700 text-white border border-transparent hover:bg-slate-800 dark:hover:bg-slate-600 px-[24px] py-[10px] rounded-lg text-[14px] font-bold transition-all duration-300 ease-in-out cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="bg-slate-900 dark:bg-slate-700 text-white border border-transparent hover:bg-slate-800 dark:hover:bg-slate-600 px-[18px] py-[7px] rounded-lg text-[13px] font-bold transition-all duration-300 ease-in-out cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {actionLoading ? 'Wird verarbeitet...' : 'Ablehnen bestätigen'}
                                 </button>
