@@ -335,7 +335,7 @@ export default function DashboardMarketplace() {
                                 <div className="text-[13px] font-bold text-slate-900 dark-header-text mb-[4px]">Rechtliche Vereinbarung</div>
                                 <div className="text-[13px] text-slate-600 dark-subtext leading-[1.45]">
                                     Durch Annahme verpflichten Sie sich, im Falle einer prozentualen Provision die Abrechnung zwingend über die <strong>Stripe-Zahlungsfunktion</strong> des Portals abzuwickeln, damit unsere Provision automatisch einbehalten wird.
-                                    Bei Barzahlungen unter Umgehung des Systems oder Falschangaben wird eine <strong className="text-red-700 dark:text-red-500">Vertragsstrafe von 280 € + entgangene Provision</strong> fällig.
+                                    Bei Barzahlungen unter Umgehung des Systems oder Falschangaben wird eine <strong>Vertragsstrafe von 280 € + entgangene Provision</strong> fällig.
                                 </div>
                             </div>
                             <label className="flex items-start gap-[8px] cursor-pointer">
