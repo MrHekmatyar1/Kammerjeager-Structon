@@ -381,16 +381,48 @@ function PartnerForm() {
         finally { setLoading(false); }
     };
 
-    if (sent) return (
-        <div style={{ textAlign: 'center', padding: '60px 0' }}>
-            <h3 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 900, textTransform: 'uppercase', color: '#1E293B', marginBottom: '10px' }}>Vielen Dank!</h3>
-            <p style={{ color: '#64748b', fontSize: '15px', maxWidth: '400px', margin: '0 auto', lineHeight: 1.7 }}>{form.typ === 'schaedlingsbekaempfer'
-                    ? 'Wir haben Ihre Anfrage und Ihre Nachweise erhalten und prüfen diese. Nach erfolgreicher Prüfung schalten wir Sie frei – wir melden uns innerhalb von 24 Stunden bei Ihnen.'
-                    : 'Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden bei Ihnen.'}</p>
-        </div>
-    );
+    if (sent) {
+        const isPest = form.typ === 'schaedlingsbekaempfer';
+        const nextSteps = [
+            { n: '01', title: 'Prüfung', desc: 'Wir prüfen Ihre Gewerbeanmeldung, den Sachkundenachweis und die Haftpflichtversicherung und melden uns innerhalb von 24 Stunden bei Ihnen.' },
+            { n: '02', title: 'Freischaltung', desc: 'Nach erfolgreicher Prüfung schalten wir Ihr Partner-Konto frei.' },
+            { n: '03', title: 'Anmelden', desc: `Melden Sie sich im Partnerbereich mit der E-Mail-Adresse ${form.email} an und erhalten Sie Ihre ersten Aufträge.` },
+        ];
+        return (
+            <div style={{ textAlign: 'center' }}>
+                <div style={{ width: '56px', height: '56px', background: '#C8102E', margin: '0 auto 20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </div>
+                <h3 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 900, textTransform: 'uppercase', color: '#1E293B', marginBottom: '10px' }}>Vielen Dank!</h3>
+                <p style={{ color: '#64748b', fontSize: '15px', maxWidth: '440px', margin: '0 auto', lineHeight: 1.7 }}>
+                    {isPest
+                        ? 'Wir haben Ihre Anfrage und Ihre Nachweise erhalten.'
+                        : 'Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden bei Ihnen.'}
+                </p>
+                {isPest && (
+                    <div style={{ textAlign: 'left', marginTop: '32px', borderTop: '1px solid #f1f5f9', paddingTop: '28px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+                        <p style={{ fontSize: '12px', fontWeight: 700, color: '#C8102E', letterSpacing: '0.2em', textTransform: 'uppercase', margin: 0 }}>So geht es weiter</p>
+                        {nextSteps.map(s => (
+                            <div key={s.n} style={{ display: 'flex', gap: '18px', alignItems: 'flex-start' }}>
+                                <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: '32px', lineHeight: 1, color: '#C8102E', minWidth: '40px' }}>{s.n}</span>
+                                <div>
+                                    <div style={{ fontSize: '15px', fontWeight: 700, color: '#1E293B', marginBottom: '4px' }}>{s.title}</div>
+                                    <div style={{ fontSize: '14px', color: '#64748b', lineHeight: 1.65, wordBreak: 'break-word' }}>{s.desc}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
+        <>
+                                <h2 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: 'clamp(1.8rem, 3vw, 2.6rem)', textTransform: 'uppercase', color: '#1E293B', marginBottom: '10px' }}>Jetzt anmelden</h2>
+                                <p style={{ fontSize: '15px', color: '#64748b', lineHeight: 1.7, marginBottom: '32px' }}>
+                                    Sie haben Interesse an einer Kooperation?<br />Melden Sie sich und wir treten mit Ihnen in Kontakt.
+                                </p>
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
                 <label style={lbl}>Sind Sie Schädlingsbekämpfer? <span style={{ color: '#C8102E' }}>*</span></label>
@@ -458,10 +490,10 @@ function PartnerForm() {
                                 />
                                 <label
                                     htmlFor={`doc-${d.key}`}
-                                    style={{ ...inp, padding: '8px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: 0 }}
+                                    style={{ ...inp, padding: '9px 14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', marginBottom: 0 }}
                                 >
-                                    <span style={{ background: '#1E293B', color: '#fff', padding: '6px 12px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                                        {files[d.key] ? 'Datei ändern' : 'Datei auswählen'}
+                                    <span style={{ background: '#1E293B', color: '#fff', padding: '3px 8px', fontSize: '10px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+                                        Datei wählen
                                     </span>
                                     <span style={{ fontSize: '14px', color: files[d.key] ? '#374151' : '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         {files[d.key]?.name || 'Keine Datei ausgewählt'}
@@ -488,6 +520,7 @@ function PartnerForm() {
                 </button>
             )}
         </form>
+        </>
     );
 }
 
@@ -805,10 +838,6 @@ export default function PartnerPage() {
                 <section id="anmelden" style={{ padding: '80px 0', background: '#e8edf2', borderTop: '1px solid #e5e7eb' }}>
                     <div style={{ maxWidth: '760px', margin: '0 auto', padding: '0 24px' }}>
                         <div style={{ background: '#fff', border: '1px solid #d1d5db', boxShadow: '0 4px 24px rgba(0,0,0,0.05)', padding: '48px 40px' }}>
-                            <h2 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: 'clamp(1.8rem, 3vw, 2.6rem)', textTransform: 'uppercase', color: '#1E293B', marginBottom: '10px' }}>Jetzt anmelden</h2>
-                            <p style={{ fontSize: '15px', color: '#64748b', lineHeight: 1.7, marginBottom: '32px' }}>
-                                Sie haben Interesse an einer Kooperation?<br />Melden Sie sich und wir treten mit Ihnen in Kontakt.
-                            </p>
                             <PartnerForm />
                         </div>
                     </div>

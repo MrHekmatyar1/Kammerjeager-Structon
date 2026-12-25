@@ -7,6 +7,8 @@
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { PARTNER_DOCS_BUCKET, PARTNER_DOC_MAX_BYTES, PARTNER_DOC_MIME_TYPES } from '@/lib/partnerDocs';
 
+const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
+
 /** Create the private documents bucket if it does not exist yet. */
 export async function ensureDocsBucket() {
     const { data } = await supabaseAdmin.storage.getBucket(PARTNER_DOCS_BUCKET);
@@ -40,6 +42,7 @@ export async function flagUserVerified(userId: string, verified: boolean) {
 /** True if the partner has been approved by the admin. */
 export async function isPartnerVerified(user: { email?: string | null; app_metadata?: Record<string, any> | null }) {
     if (user.app_metadata?.partner_verified === true) return true;
+    if (user.email?.toLowerCase() === ADMIN_EMAIL) return true;
     if (!user.email) return false;
     const { data } = await supabaseAdmin
         .from('partner_anfragen')

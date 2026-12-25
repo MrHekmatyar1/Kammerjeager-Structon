@@ -146,10 +146,23 @@ function PlzSetupModal({ onSaved }: { onSaved: () => void }) {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Shown to partners whose documents have not been approved yet
+function VerificationNotice() {
+    return (
+        <div className="px-[16px] py-[14px] rounded-[8px] mb-[24px] text-[14px] leading-[1.6] border bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-900">
+            <strong className="block mb-[4px]">Ihr Konto ist noch nicht freigeschaltet</strong>
+            Wir schalten Sie frei, sobald wir Ihre Nachweise (Gewerbeanmeldung, Sachkundenachweis, Haftpflichtversicherung) geprüft haben. Noch nichts eingereicht?{' '}
+            <Link href="/fuer-schaedlingsbekaempfer#anmelden" className="font-bold underline text-inherit">Jetzt Nachweise hochladen</Link>
+            {' '}– bitte mit derselben E-Mail-Adresse wie bei Ihrem Login.
+        </div>
+    );
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState<any>(null);
     const [credits, setCredits] = useState(0);
+    const [verified, setVerified] = useState(true);
     const [showPlzModal, setShowPlzModal] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const router = useRouter();
@@ -176,6 +189,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     if (res.ok) {
                         const data = await res.json();
                         const master = data.master;
+                        setVerified(data.verified !== false);
                         setCredits(master?.credits || 0);
                         // Show PLZ modal if no PLZ has been set yet
                         const hasPlz = master?.plz_bereiche && master.plz_bereiche.length > 0 && master.plz_bereiche[0]?.trim();
@@ -297,6 +311,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
 
                 <main className="pt-[40px] px-[16px] pb-[40px]">
+                    {!verified && <VerificationNotice />}
                     {children}
                 </main>
             </div>
@@ -314,6 +329,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </aside>
                 <main className="flex-1 p-[32px] min-w-0">
                     <div className="max-w-[1000px] mx-auto">
+                        {!verified && <VerificationNotice />}
                         {children}
                     </div>
                 </main>

@@ -112,13 +112,6 @@ export default function SettingsPage() {
                 Verwalten Sie Ihr Unternehmensprofil, Einsatzgebiete und Abrechnungsmodelle.
             </p>
 
-            {!verified && (
-                <div className="px-[16px] py-[14px] rounded-[8px] mb-[24px] text-[14px] border bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-900">
-                    <strong className="block mb-[4px]">Ihr Konto wird geprüft</strong>
-                    Wir prüfen Ihre Nachweise (Gewerbeanmeldung, Sachkundenachweis, Haftpflichtversicherung). Nach erfolgreicher Prüfung schalten wir Sie frei und Sie erhalten neue Aufträge. Bitte senden Sie uns fehlende Unterlagen per E-Mail.
-                </div>
-            )}
-
             {message.text && (
                 <div className={`px-[16px] py-[12px] rounded-[8px] mb-[24px] text-[14px] font-semibold border ${message.type === 'success' ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-400 border-green-200 dark:border-green-900' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900'}`}>
                     {message.text}

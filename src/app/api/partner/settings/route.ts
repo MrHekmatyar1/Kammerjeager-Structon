@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
         // Active masters were admitted by the admin -> treat as verified (and remember it),
         // so that they can pause/resume themselves later.
-        let verified = !!master && await isPartnerVerified(user);
+        let verified = await isPartnerVerified(user);
         if (master && !verified && master.is_active === true) {
             await flagUserVerified(user.id, true);
             verified = true;
