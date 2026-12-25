@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
+import { PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES } from '@/lib/partnerDocs';
+import { findAuthUserByEmail, flagUserVerified } from '@/lib/partnerVerification';
 
 const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
 
@@ -110,6 +112,12 @@ export async function updateMasterProfile(id: number, updates: any) {
     if (error) {
         console.error('[Admin] Error updating master:', error);
         throw new Error('Failed to update master profile');
+    }
+
+    // Admin activating a master counts as approval -> remember it on the auth user
+    if (updates?.is_active === true) {
+        const { data: m } = await supabaseAdmin.from('masters').select('user_id').eq('id', id).maybeSingle();
+        if (m?.user_id) await flagUserVerified(m.user_id, true);
     }
 
     revalidatePath('/admin/masters');
@@ -273,5 +281,111 @@ export async function updateLeadProfile(id: number, updates: any) {
     }
 
     revalidatePath('/admin');
+    return { success: true };
+}
+
+
+// ─── Partner-Prüfung (Nachweise: Gewerbeanmeldung, Sachkundenachweis, Haftpflicht) ───────────────
+
+async function assertAdmin() {
+    const supabase = await createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || session.user.email !== ADMIN_EMAIL) {
+        throw new Error('Unauthorized');
+    }
+}
+
+const DOCS_MARKER_RE = /\[Dokumente: ([0-9a-f-]{36})\]\s*/i;
+
+export async function getPartnerAnfragen() {
+    await assertAdmin();
+
+    const { data, error } = await supabaseAdmin
+        .from('partner_anfragen')
+        .select('*')
+        .order('erstellt_am', { ascending: false });
+
+    if (error) {
+        console.error('[Admin] Error fetching partner_anfragen:', error);
+        throw new Error('Failed to fetch partner requests');
+    }
+
+    return Promise.all((data || []).map(async (row: any) => {
+        const match = typeof row.anmerkung === 'string' ? row.anmerkung.match(DOCS_MARKER_RE) : null;
+        const folder = match?.[1] || null;
+        const dokumente: { key: string; label: string; url: string | null; name: string | null }[] = [];
+
+        if (folder) {
+            const { data: files } = await supabaseAdmin.storage.from(PARTNER_DOCS_BUCKET).list(folder);
+            for (const doc of PARTNER_DOC_TYPES) {
+                const file = (files || []).find(f => f.name.startsWith(`${doc.key}.`));
+                let url: string | null = null;
+                if (file) {
+                    const { data: signed } = await supabaseAdmin.storage
+                        .from(PARTNER_DOCS_BUCKET)
+                        .createSignedUrl(`${folder}/${file.name}`, 60 * 60); // 1 hour
+                    url = signed?.signedUrl || null;
+                }
+                dokumente.push({ key: doc.key, label: doc.label, url, name: file?.name || null });
+            }
+        }
+
+        return {
+            ...row,
+            anmerkung: typeof row.anmerkung === 'string' ? row.anmerkung.replace(DOCS_MARKER_RE, '').trim() : row.anmerkung,
+            dokumente,
+        };
+    }));
+}
+
+export async function approvePartnerAnfrage(id: number | string) {
+    await assertAdmin();
+
+    const { data: row, error: readError } = await supabaseAdmin
+        .from('partner_anfragen')
+        .select('email')
+        .eq('id', id)
+        .maybeSingle();
+    if (readError || !row) throw new Error('Anfrage nicht gefunden');
+
+    const { error } = await supabaseAdmin.from('partner_anfragen').update({ status: 'geprueft' }).eq('id', id);
+    if (error) {
+        console.error('[Admin] Error approving partner request:', error);
+        throw new Error('Failed to approve partner');
+    }
+
+    // Mark the auth user as verified + activate an existing master profile
+    const user = await findAuthUserByEmail(row.email);
+    if (user) await flagUserVerified(user.id, true);
+    await supabaseAdmin.from('masters').update({ is_active: true }).ilike('email', row.email);
+
+    revalidatePath('/admin/partner');
+    revalidatePath('/admin/masters');
+    return { success: true };
+}
+
+export async function rejectPartnerAnfrage(id: number | string) {
+    await assertAdmin();
+
+    const { data: row, error: readError } = await supabaseAdmin
+        .from('partner_anfragen')
+        .select('email')
+        .eq('id', id)
+        .maybeSingle();
+    if (readError || !row) throw new Error('Anfrage nicht gefunden');
+
+    const { error } = await supabaseAdmin.from('partner_anfragen').update({ status: 'abgelehnt' }).eq('id', id);
+    if (error) {
+        console.error('[Admin] Error rejecting partner request:', error);
+        throw new Error('Failed to reject partner');
+    }
+
+    // Revoke verification + deactivate profile
+    const user = await findAuthUserByEmail(row.email);
+    if (user) await flagUserVerified(user.id, false);
+    await supabaseAdmin.from('masters').update({ is_active: false }).ilike('email', row.email);
+
+    revalidatePath('/admin/partner');
+    revalidatePath('/admin/masters');
     return { success: true };
 }

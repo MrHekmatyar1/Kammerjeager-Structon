@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES } from '@/lib/partnerDocs';
 
 // Initialize Supabase — add your keys to .env.local:
 // NEXT_PUBLIC_SUPABASE_URL=...
 // SUPABASE_SERVICE_ROLE_KEY=...
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
     try {
@@ -20,7 +23,7 @@ export async function POST(req: NextRequest) {
             plz,
             anmerkung,
             datenschutz,  // boolean
-            sachkunde,    // boolean (only sent for typ === 'schaedlingsbekaempfer')
+            dokumente_ordner, // storage folder with the uploaded verification documents
         } = body;
 
         // Validation
@@ -40,16 +43,42 @@ export async function POST(req: NextRequest) {
             );
         }
 
+        const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+
+        // Pest controllers must upload Gewerbeanmeldung, Sachkundenachweis and Haftpflicht.
+        // Verify that all three files really arrived in storage.
+        let docsNote: string | null = null;
+        if (typ === 'schaedlingsbekaempfer' && supabase) {
+            if (typeof dokumente_ordner !== 'string' || !UUID_RE.test(dokumente_ordner)) {
+                return NextResponse.json(
+                    { error: 'Bitte laden Sie alle drei Nachweise hoch.' },
+                    { status: 400 }
+                );
+            }
+            const { data: stored, error: listError } = await supabase.storage
+                .from(PARTNER_DOCS_BUCKET)
+                .list(dokumente_ordner);
+
+            const names = (stored || []).map(f => f.name);
+            const missing = PARTNER_DOC_TYPES.filter(d => !names.some(n => n.startsWith(`${d.key}.`)));
+
+            if (listError || missing.length > 0) {
+                return NextResponse.json(
+                    { error: `Folgende Nachweise fehlen: ${missing.map(m => m.label).join(', ') || 'alle'}.` },
+                    { status: 400 }
+                );
+            }
+            docsNote = `[Dokumente: ${dokumente_ordner}]`;
+        }
+
         // Combine metadata safely into note text
         const extraNotes = [
-            typ === 'schaedlingsbekaempfer' ? `[Sachkunde/Erlaubnis/Haftpflicht bestätigt: ${sachkunde ? 'Ja' : 'Nein'}]` : null,
+            docsNote,
             anmerkung?.trim() || null
         ].filter(Boolean).join(' ');
 
         // If Supabase is configured — save to DB
-        if (supabaseUrl && supabaseKey) {
-            const supabase = createClient(supabaseUrl, supabaseKey);
-
+        if (supabase) {
             const { error: dbError } = await supabase
                 .from('partner_anfragen')
                 .insert([{

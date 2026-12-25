@@ -9,6 +9,7 @@ const PEST_TYPES = [
 export default function SettingsPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [verified, setVerified] = useState(true);
     const [message, setMessage] = useState({ text: '', type: '' });
 
     const [form, setForm] = useState({
@@ -28,6 +29,7 @@ export default function SettingsPage() {
             const res = await fetch('/api/partner/settings');
             if (res.ok) {
                 const data = await res.json();
+                setVerified(data.verified !== false);
                 if (data.master) {
                     setForm({
                         firma: data.master.firma || '',
@@ -35,7 +37,7 @@ export default function SettingsPage() {
                         telefon: data.master.phone || '',
                         service_plz: Array.isArray(data.master.plz_bereiche) ? data.master.plz_bereiche.join(', ') : '',
                         billing_model: data.master.billing_model || 'commission',
-                        is_active: data.master.is_active !== false, // default true
+                        is_active: data.verified !== false && data.master.is_active !== false, // inactive until verified
                         telegram_chat_id: data.master.telegram_chat_id || '',
                         pests_handled: Array.isArray(data.master.pests_handled) ? data.master.pests_handled : [],
                     });
@@ -110,6 +112,13 @@ export default function SettingsPage() {
                 Verwalten Sie Ihr Unternehmensprofil, Einsatzgebiete und Abrechnungsmodelle.
             </p>
 
+            {!verified && (
+                <div className="px-[16px] py-[14px] rounded-[8px] mb-[24px] text-[14px] border bg-amber-50 dark:bg-amber-900/20 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-900">
+                    <strong className="block mb-[4px]">Ihr Konto wird geprüft</strong>
+                    Wir prüfen Ihre Nachweise (Gewerbeanmeldung, Sachkundenachweis, Haftpflichtversicherung). Nach erfolgreicher Prüfung schalten wir Sie frei und Sie erhalten neue Aufträge. Bitte senden Sie uns fehlende Unterlagen per E-Mail.
+                </div>
+            )}
+
             {message.text && (
                 <div className={`px-[16px] py-[12px] rounded-[8px] mb-[24px] text-[14px] font-semibold border ${message.type === 'success' ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-400 border-green-200 dark:border-green-900' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900'}`}>
                     {message.text}
@@ -135,6 +144,7 @@ export default function SettingsPage() {
                                     type="checkbox" 
                                     className="sr-only" 
                                     checked={form.is_active} 
+                                    disabled={!verified}
                                     onChange={e => setForm({ ...form, is_active: e.target.checked })} 
                                 />
                                 <div className={`w-[48px] h-[24px] rounded-[12px] transition-colors duration-200 ${form.is_active ? 'bg-[#C8102E]' : 'bg-slate-300 dark:bg-slate-600'}`} />

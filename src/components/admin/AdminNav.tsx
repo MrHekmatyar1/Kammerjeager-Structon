@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, UserCircle, BarChart3, ArrowLeft } from 'lucide-react';
+import { LayoutDashboard, Users, UserCircle, BarChart3, ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export default function AdminNav() {
     const pathname = usePathname();
@@ -10,6 +10,7 @@ export default function AdminNav() {
     const navItems = [
         { name: 'Leads', href: '/admin', icon: LayoutDashboard },
         { name: 'Masters', href: '/admin/masters', icon: Users },
+        { name: 'Partner-Prüfung', href: '/admin/partner', icon: ShieldCheck },
         { name: 'Clients', href: '/admin/kunden', icon: UserCircle },
     ];
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { createClient } from '@supabase/supabase-js';
+import { isPartnerVerified, flagUserVerified } from '@/lib/partnerVerification';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -27,7 +28,15 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: 'Datenbankfehler.' }, { status: 500 });
         }
 
-        return NextResponse.json({ master: master || {} });
+        // Active masters were admitted by the admin -> treat as verified (and remember it),
+        // so that they can pause/resume themselves later.
+        let verified = !!master && await isPartnerVerified(user);
+        if (master && !verified && master.is_active === true) {
+            await flagUserVerified(user.id, true);
+            verified = true;
+        }
+
+        return NextResponse.json({ master: master || {}, verified });
     } catch (err) {
         console.error('[partner/settings GET] Error:', err);
         return NextResponse.json({ error: 'Server-Fehler.' }, { status: 500 });
@@ -53,9 +62,16 @@ export async function POST(req: NextRequest) {
         // Find master first
         const { data: master, error: lookupError } = await supabase
             .from('masters')
-            .select('id')
+            .select('id, is_active')
             .or(`email.eq.${user.email},user_id.eq.${user.id}`)
             .maybeSingle();
+
+        // Verification gate: partners only receive leads after the admin has checked their documents
+        let verified = await isPartnerVerified(user);
+        if (master && !verified && master.is_active === true) {
+            await flagUserVerified(user.id, true); // grandfather already-active masters
+            verified = true;
+        }
 
         // Convert UI fields to DB columns
         let plzArray: string[] = [];
@@ -75,7 +91,7 @@ export async function POST(req: NextRequest) {
                     phone: telefon || '',
                     plz_bereiche: plzArray,
                     billing_model: billing_model || 'commission',
-                    is_active: is_active !== false, // default true
+                    is_active: verified && is_active !== false, // inactive until verified by admin
                     telegram_chat_id: telegram_chat_id || '',
                     pests_handled: Array.isArray(pests_handled) ? pests_handled : []
                 }]);
@@ -95,7 +111,12 @@ export async function POST(req: NextRequest) {
         if (telefon !== undefined) updateData.phone = telefon || '';
         if (service_plz !== undefined) updateData.plz_bereiche = plzArray;
         if (billing_model !== undefined) updateData.billing_model = billing_model || 'commission';
-        if (is_active !== undefined) updateData.is_active = is_active !== false;
+        if (is_active !== undefined) {
+            if (is_active !== false && !verified) {
+                return NextResponse.json({ error: 'Ihr Konto wird noch geprüft. Sie können sich freischalten, sobald wir Ihre Nachweise geprüft haben.' }, { status: 403 });
+            }
+            updateData.is_active = is_active !== false;
+        }
         if (telegram_chat_id !== undefined) updateData.telegram_chat_id = telegram_chat_id || '';
         if (pests_handled !== undefined) updateData.pests_handled = Array.isArray(pests_handled) ? pests_handled : [];
 

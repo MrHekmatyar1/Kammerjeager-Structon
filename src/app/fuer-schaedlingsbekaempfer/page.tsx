@@ -4,6 +4,10 @@ import React, { useState } from 'react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import FAQ from '@/components/sections/FAQ';
+import { createClient } from '@/lib/supabase/client';
+import {
+    PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES, PARTNER_DOC_MAX_BYTES, PARTNER_DOC_MIME_TYPES, PARTNER_DOC_ACCEPT,
+} from '@/lib/partnerDocs';
 
 
 // ─── Types & helpers ──────────────────────────────────────────────────────
@@ -328,9 +332,34 @@ function PartnerForm() {
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
     const [error, setError] = useState('');
+    const [files, setFiles] = useState<Record<string, File | null>>({});
 
     const set = (k: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
         setForm(p => ({ ...p, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value }));
+
+    // Uploads the three verification documents straight into the private storage bucket.
+    // Returns an error message (string) or the storage folder name.
+    const uploadDocs = async (): Promise<string | { folder: string }> => {
+        const meta: { key: string; name: string; type: string; size: number }[] = [];
+        for (const d of PARTNER_DOC_TYPES) {
+            const f = files[d.key];
+            if (!f) return `Bitte laden Sie Ihre ${d.label} hoch.`;
+            if (!PARTNER_DOC_MIME_TYPES[f.type]) return `${d.label}: Bitte eine PDF-, JPG- oder PNG-Datei verwenden.`;
+            if (f.size > PARTNER_DOC_MAX_BYTES) return `${d.label}: Die Datei darf maximal 8 MB groß sein.`;
+            meta.push({ key: d.key, name: f.name, type: f.type, size: f.size });
+        }
+        const r = await fetch('/api/partner-register/upload-urls', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files: meta }),
+        });
+        const j = await r.json();
+        if (!r.ok) return j.error || 'Upload konnte nicht vorbereitet werden.';
+        const supabase = createClient();
+        for (const u of j.uploads as { key: string; path: string; token: string }[]) {
+            const { error: upErr } = await supabase.storage.from(PARTNER_DOCS_BUCKET).uploadToSignedUrl(u.path, u.token, files[u.key] as File);
+            if (upErr) return 'Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.';
+        }
+        return { folder: j.folder as string };
+    };
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -338,7 +367,13 @@ function PartnerForm() {
         if (!form.datenschutz) { setError('Bitte stimmen Sie der Datenschutzerklärung zu.'); return; }
         setLoading(true);
         try {
-            const res = await fetch('/api/partner-register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+            let dokumente_ordner: string | undefined;
+            if (form.typ === 'schaedlingsbekaempfer') {
+                const up = await uploadDocs();
+                if (typeof up === 'string') { setError(up); return; }
+                dokumente_ordner = up.folder;
+            }
+            const res = await fetch('/api/partner-register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, dokumente_ordner }) });
             const data = await res.json();
             if (!res.ok) setError(data.error || 'Fehler beim Senden.');
             else setSent(true);
@@ -349,7 +384,9 @@ function PartnerForm() {
     if (sent) return (
         <div style={{ textAlign: 'center', padding: '60px 0' }}>
             <h3 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '32px', fontWeight: 900, textTransform: 'uppercase', color: '#1E293B', marginBottom: '10px' }}>Vielen Dank!</h3>
-            <p style={{ color: '#64748b', fontSize: '15px', maxWidth: '400px', margin: '0 auto', lineHeight: 1.7 }}>Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden bei Ihnen.</p>
+            <p style={{ color: '#64748b', fontSize: '15px', maxWidth: '400px', margin: '0 auto', lineHeight: 1.7 }}>{form.typ === 'schaedlingsbekaempfer'
+                    ? 'Wir haben Ihre Anfrage und Ihre Nachweise erhalten und prüfen diese. Nach erfolgreicher Prüfung schalten wir Sie frei – wir melden uns innerhalb von 24 Stunden bei Ihnen.'
+                    : 'Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden bei Ihnen.'}</p>
         </div>
     );
 
@@ -401,10 +438,33 @@ function PartnerForm() {
                     <textarea value={form.anmerkung} onChange={set('anmerkung')} rows={3} style={{ ...inp, resize: 'vertical' }} placeholder="Erfahrungen, Kapazitäten, Fragen ..." />
                 </div>
 
+                {form.typ === 'schaedlingsbekaempfer' && (
+                    <>
+                        <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: '6px 0' }} />
+                        <h4 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, fontSize: '20px', textTransform: 'uppercase', color: '#1E293B', margin: 0 }}>Nachweise</h4>
+                        <p style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.6, margin: 0 }}>
+                            Zur Prüfung vor Ihrer Freischaltung. PDF, JPG oder PNG, max. 8 MB pro Datei. Ihre Unterlagen werden vertraulich behandelt und ausschließlich zur Prüfung verwendet.
+                        </p>
+                        {PARTNER_DOC_TYPES.map(d => (
+                            <div key={d.key}>
+                                <label style={lbl}>{d.label} <span style={{ color: '#C8102E' }}>*</span></label>
+                                <input
+                                    type="file"
+                                    accept={PARTNER_DOC_ACCEPT}
+                                    required
+                                    onChange={e => setFiles(p => ({ ...p, [d.key]: e.target.files?.[0] || null }))}
+                                    className="file:mr-3 file:border-0 file:bg-[#1E293B] file:text-white file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:uppercase file:tracking-wider file:cursor-pointer"
+                                    style={{ ...inp, padding: '8px 14px', cursor: 'pointer' }}
+                                />
+                            </div>
+                        ))}
+                    </>
+                )}
+
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '12px', background: '#f8fafc', border: '1px solid #d1d5db' }}>
                     <input type="checkbox" id="ds" checked={form.datenschutz} onChange={set('datenschutz')} style={{ marginTop: '2px', accentColor: '#C8102E', flexShrink: 0, width: '15px', height: '15px', cursor: 'pointer' }} />
                     <label htmlFor="ds" style={{ fontSize: '13px', color: '#64748b', lineHeight: 1.6, cursor: 'pointer' }}>
-                        Ich stimme zu, dass meine Daten zur Kontaktaufnahme und Partnerschaftsvermittlung verarbeitet werden (Art. 6 Abs. 1 lit. b DSGVO). Ich habe die <a href="/datenschutz" target="_blank" style={{ color: '#C8102E', textDecoration: 'underline' }}>Datenschutzerklärung</a> gelesen.{' '}<span style={{ color: '#C8102E' }}>*</span>
+                        Ich stimme zu, dass meine Daten zur Kontaktaufnahme und Partnerschaftsvermittlung sowie meine hochgeladenen Nachweise zur Prüfung meiner Berechtigung verarbeitet werden (Art. 6 Abs. 1 lit. b DSGVO). Ich habe die <a href="/datenschutz" target="_blank" style={{ color: '#C8102E', textDecoration: 'underline' }}>Datenschutzerklärung</a> gelesen.{' '}<span style={{ color: '#C8102E' }}>*</span>
                     </label>
                 </div>
             </>)}
