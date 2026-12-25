@@ -96,10 +96,12 @@ export default function FAQ({ faqs = defaultFaqs, title = "Häufig gestellte Fra
                                     <div className="mt-3">
                                         <Link
                                             href={faq.href}
-                                            className="inline-flex items-center gap-1.5 text-white hover:text-[#C8102E] underline underline-offset-4 decoration-white/35 hover:decoration-[#C8102E] font-medium transition-colors"
+                                            className="group inline-flex items-center gap-1.5 text-white hover:text-[#C8102E] no-underline font-medium transition-colors"
                                             style={{ fontSize: 'inherit', lineHeight: 'inherit' }}
                                         >
-                                            <span>{faq.linkLabel || 'Mehr erfahren'}</span>
+                                            <span className="underline underline-offset-4 decoration-white/35 group-hover:decoration-[#C8102E]">
+                                                {faq.linkLabel || 'Mehr erfahren'}
+                                            </span>
                                             <span aria-hidden="true">→</span>
                                         </Link>
                                     </div>
