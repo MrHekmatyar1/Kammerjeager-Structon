@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { sendClientStatusUpdate } from '@/lib/email/resend';
+import { sendClientStatusUpdate, sendCompletionLinkEmail } from '@/lib/email/resend';
+import { getLeadPricing } from '@/lib/pricing';
+import { isB2BLead, isMasterInArea } from '@/lib/partnerMatching';
 
-// We use service role to bypass RLS for this specific one-click action
+// One-click accept from partner email (First-Come, First-Served with atomic claim)
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -20,70 +22,98 @@ export async function GET(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        // Check lead status
+        const { data: master } = await supabase
+            .from('masters')
+            .select('id, name, email, credits, billing_model, plz_bereiche, is_active')
+            .eq('id', masterId)
+            .maybeSingle();
+
+        if (!master || master.is_active !== true) {
+            return NextResponse.redirect(new URL('/dashboard', req.url));
+        }
+
         const { data: lead, error: fetchError } = await supabase
             .from('leads')
             .select('*')
             .eq('id', leadId)
-            .eq('master_id', masterId)
-            .single();
+            .maybeSingle();
 
         if (fetchError || !lead) {
-            return new NextResponse('Lead nicht gefunden.', { status: 404 });
+            return new NextResponse('Auftrag nicht gefunden.', { status: 404 });
         }
 
-        if (lead.status !== 'neu') {
-            // Already accepted or cancelled. Just redirect to dashboard.
+        // Schon von einem anderen Partner angenommen oder nicht mehr offen
+        if (!['neu', 'unassigned'].includes(lead.status) || (lead.master_id !== null && String(lead.master_id) !== String(master.id))) {
+            return NextResponse.redirect(new URL('/dashboard?taken=true', req.url));
+        }
+
+        if (lead.master_id === null && (isB2BLead(lead) || !isMasterInArea(master.plz_bereiche, lead.plz))) {
             return NextResponse.redirect(new URL('/dashboard', req.url));
         }
 
-        // Get master details and check credits
-        const { data: master } = await supabase
-            .from('masters')
-            .select('name, credits')
-            .eq('id', masterId)
-            .single();
+        const pricing = getLeadPricing(
+            lead.schaedling,
+            master.billing_model || 'pay_per_lead',
+            lead.billing_override_type,
+            lead.billing_override_value
+        );
+        const deductAmount = pricing.type === 'fixed' ? pricing.numericValue : 0;
 
-        const LEAD_PRICE = 25;
-        if (!master || (master.credits || 0) < LEAD_PRICE) {
-            // Not enough credits, redirect to billing page with error
+        if (deductAmount > 0 && (master.credits || 0) < deductAmount) {
             return NextResponse.redirect(new URL('/dashboard/billing?error=insufficient_funds', req.url));
         }
 
-        // Update status to 'angenommen'
-        const { error: updateError } = await supabase
+        // Atomares Claim: nur der erste Klick gewinnt
+        let claimQuery = supabase
             .from('leads')
             .update({
                 status: 'angenommen',
+                master_id: master.id,
                 accepted_at: new Date().toISOString(),
             })
-            .eq('id', leadId);
+            .eq('id', leadId)
+            .in('status', ['neu', 'unassigned']);
+
+        if (lead.master_id === null) {
+            claimQuery = claimQuery.is('master_id', null);
+        } else {
+            claimQuery = claimQuery.eq('master_id', master.id);
+        }
+
+        const { data: claimedLead, error: updateError } = await claimQuery
+            .select('*')
+            .maybeSingle();
 
         if (updateError) {
             console.error('[accept-from-email] Update error:', updateError);
             return new NextResponse('Fehler beim Aktualisieren.', { status: 500 });
         }
 
-        // Deduct credits
-        await supabase
-            .from('masters')
-            .update({ credits: master.credits - LEAD_PRICE })
-            .eq('id', masterId);
+        if (!claimedLead) {
+            return NextResponse.redirect(new URL('/dashboard?taken=true', req.url));
+        }
 
-        // Send delayed email to client (10 minutes)
-        const emailResult = await sendClientStatusUpdate(lead, master.name || undefined, 10);
-        
+        if (deductAmount > 0) {
+            await supabase
+                .from('masters')
+                .update({ credits: (master.credits || 0) - deductAmount })
+                .eq('id', master.id);
+        }
+
+        const emailResult = await sendClientStatusUpdate(claimedLead, master.name || undefined, 10);
+
         if (emailResult?.success && emailResult.data?.id) {
-            // Save the scheduled email ID so we can cancel it later
             await supabase
                 .from('leads')
                 .update({ client_notif_email_id: emailResult.data.id })
                 .eq('id', leadId);
         }
 
-        // Redirect to dashboard with success message
-        return NextResponse.redirect(new URL('/dashboard/orders?accepted=true', req.url));
+        if (master.email) {
+            await sendCompletionLinkEmail(master.email, master.name || 'Partner', claimedLead);
+        }
 
+        return NextResponse.redirect(new URL('/dashboard/orders?accepted=true', req.url));
     } catch (err) {
         console.error('[leads/accept-from-email] Error:', err);
         return new NextResponse('Server-Fehler.', { status: 500 });

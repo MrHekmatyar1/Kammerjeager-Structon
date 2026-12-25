@@ -26,6 +26,9 @@ export default function Footer() {
 
                 {/* Nav links */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '8px 32px', fontSize: '13px', fontWeight: 500, color: '#9ca3af' }}>
+                    <Link href="/preise" style={{ color: '#9ca3af', textDecoration: 'none' }}>Preise</Link>
+                    <Link href="/notdienst" style={{ color: '#9ca3af', textDecoration: 'none' }}>Notdienst</Link>
+                    <Link href="/faq" style={{ color: '#9ca3af', textDecoration: 'none' }}>FAQ</Link>
                     <Link href="/ueber-uns" style={{ color: '#9ca3af', textDecoration: 'none' }}>Über uns</Link>
                     <Link href="/geschaeftskunden" style={{ color: '#9ca3af', textDecoration: 'none' }}>Für Geschäftskunden</Link>
                     <Link href="/fuer-schaedlingsbekaempfer" style={{ color: '#9ca3af', textDecoration: 'none' }}>Für Schädlingsbekämpfer</Link>

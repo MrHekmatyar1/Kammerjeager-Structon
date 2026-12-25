@@ -1,13 +1,21 @@
-// POST /api/leads/reject — партнёр отклоняет лид
-// Ищет следующего подходящего партнёра (re-assignment)
-// Если никого нет — статус 'unassigned', уведомление Admin
+// POST /api/leads/reject — Partner lehnt einen offenen oder angenommenen Lead ab
+// - Bei offenem Pool-Lead: wird nur für diesen Partner ausgeblendet (bleibt für andere im Umkreis offen)
+// - Bei bereits angenommenem / direkt zugewiesenem Lead: wird zurück in den Pool gegeben und übrige Partner werden benachrichtigt
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
-import { sendPartnerLeadNotification, cancelScheduledEmail } from '@/lib/email/resend';
-import { sendTelegramMessage } from '@/lib/telegram';
+import { cancelScheduledEmail } from '@/lib/email/resend';
 import { getLeadPricing } from '@/lib/pricing';
+import {
+    findMatchingPartners,
+    isB2BLead,
+    isMasterInArea,
+    masterRejectionKey,
+    notifyMatchingPartners,
+} from '@/lib/partnerMatching';
+import { escapeTelegramHtml as esc, notifyAdminTelegram } from '@/lib/telegram';
+import { SITE } from '@/lib/site.config';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,7 +24,6 @@ const supabaseAdmin = () => createClient(
 
 export async function POST(req: NextRequest) {
     try {
-        // Проверка авторизации
         const serverClient = await createServerClient();
         const { data: { user } } = await serverClient.auth.getUser();
         if (!user) {
@@ -30,10 +37,9 @@ export async function POST(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        // Находим текущего мастера
         const { data: currentMaster } = await supabase
             .from('masters')
-            .select('id, name, email, billing_model')
+            .select('id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active')
             .or(`email.eq.${user.email},user_id.eq.${user.id}`)
             .single();
 
@@ -41,81 +47,61 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });
         }
 
-        // Проверяем что лид принадлежит этому партнёру
         const { data: lead, error: fetchError } = await supabase
             .from('leads')
             .select('*')
             .eq('id', leadId)
-            .eq('master_id', currentMaster.id)
-            .single();
+            .maybeSingle();
 
         if (fetchError || !lead) {
             return NextResponse.json({ error: 'Lead nicht gefunden.' }, { status: 404 });
         }
 
-        if (!['neu', 'angenommen'].includes(lead.status)) {
+        const isPoolLead = lead.master_id === null;
+        const isOwnLead = lead.master_id === currentMaster.id;
+
+        if (!isOwnLead && !(isPoolLead && ['neu', 'unassigned'].includes(lead.status) && !isB2BLead(lead) && isMasterInArea(currentMaster.plz_bereiche, lead.plz))) {
+            return NextResponse.json({ error: 'Lead nicht gefunden.' }, { status: 404 });
+        }
+
+        if (!['neu', 'unassigned', 'angenommen'].includes(lead.status)) {
             return NextResponse.json({ error: `Lead kann nicht abgelehnt werden (Status: ${lead.status})` }, { status: 409 });
         }
 
-        // Ищем следующего подходящего партнёра в этой PLZ-зоне
-        // Исключаем текущего (он отклонил)
-        // Исключаем партнёров из поля rejected_by (если есть)
-        const rejectedBy: string[] = lead.rejected_by || [];
-        rejectedBy.push(currentMaster.id);
+        // Diesen Partner in rejected_by eintragen (UUID-Format passend zur DB-Spalte uuid[])
+        const rejectionUuid = masterRejectionKey(currentMaster.id);
+        const existingRejected: string[] = Array.isArray(lead.rejected_by) ? lead.rejected_by : [];
+        const rejectedBy = existingRejected.includes(rejectionUuid)
+            ? existingRejected
+            : [...existingRejected, rejectionUuid];
 
-        const { data: allMasters } = await supabase
-            .from('masters')
-            .select('*')
-            .eq('is_active', true)
-            .not('id', 'in', `(${rejectedBy.join(',')})`);
-
-        const eligible = (allMasters || []).filter((m: any) => {
-            if (!m.plz_bereiche || m.plz_bereiche.length === 0) return false;
-            return m.plz_bereiche.some((prefix: string) => lead.plz?.startsWith(prefix));
+        // Übrige passende Partner im Umkreis prüfen
+        const remainingMasters = await findMatchingPartners(supabase, {
+            ...lead,
+            rejected_by: rejectedBy,
         });
 
-        let newStatus = 'unassigned';
-        let newMasterId = null;
-        let nextMaster = null;
+        const newStatus = remainingMasters.length > 0 ? 'neu' : 'unassigned';
 
-        if (eligible.length > 0) {
-            // Load balancing среди оставшихся кандидатов
-            const ACTIVE_STATUSES = ['neu', 'angenommen', 'in_arbeit'];
-            const { data: activeLids } = await supabase
-                .from('leads')
-                .select('master_id')
-                .in('status', ACTIVE_STATUSES)
-                .in('master_id', eligible.map((m: any) => m.id));
-
-            const loadMap: Record<string, number> = {};
-            eligible.forEach((m: any) => { loadMap[m.id] = 0; });
-            (activeLids || []).forEach((l: any) => {
-                if (l.master_id) loadMap[l.master_id] = (loadMap[l.master_id] || 0) + 1;
-            });
-
-            nextMaster = eligible.sort((a: any, b: any) => (loadMap[a.id] || 0) - (loadMap[b.id] || 0))[0];
-            newMasterId = nextMaster.id;
-            newStatus = 'neu';
-        }
-
-        // Обновляем лид
-        const updatePayload: any = {
+        const updatePayload: Record<string, unknown> = {
             status: newStatus,
-            master_id: newMasterId,
+            master_id: null,
             rejected_by: rejectedBy,
             rejection_reason: reason || null,
             rejected_at: new Date().toISOString(),
         };
 
-        // Если отменяется уже принятый лид — возвращаем ровно ту сумму, что списана при accept
-        if (lead.status === 'angenommen') {
+        // Wenn ein bereits angenommener Auftrag storniert wird:
+        // Fixgebühr zurückerstatten und geplante Kunden-Mail abbrechen
+        if (isOwnLead && lead.status === 'angenommen') {
+            updatePayload.accepted_at = null;
+
             const pricing = getLeadPricing(
                 lead.schaedling,
                 currentMaster.billing_model || 'pay_per_lead',
                 lead.billing_override_type,
                 lead.billing_override_value
             );
-            // Только фиксированная цена списывается при accept; комиссия — после завершения
             const refundAmount = pricing.type === 'fixed' ? pricing.numericValue : 0;
 
             if (refundAmount > 0) {
@@ -132,48 +118,52 @@ export async function POST(req: NextRequest) {
                         .eq('id', currentMaster.id);
                 }
             }
+
+            if (lead.client_notif_email_id) {
+                await cancelScheduledEmail(lead.client_notif_email_id);
+                updatePayload.client_notif_email_id = null;
+            }
         }
 
-        // Если есть запланированное письмо клиенту, отменяем его
-        if (lead.client_notif_email_id) {
-            await cancelScheduledEmail(lead.client_notif_email_id);
-            updatePayload.client_notif_email_id = null;
-        }
-
-        const { error: updateError } = await supabase
+        // Bei Pool-Lead nur updaten, solange niemand ihn inzwischen angenommen hat
+        let updateQuery = supabase
             .from('leads')
             .update(updatePayload)
             .eq('id', leadId);
+
+        if (isPoolLead) {
+            updateQuery = updateQuery.is('master_id', null);
+        } else {
+            updateQuery = updateQuery.eq('master_id', currentMaster.id);
+        }
+
+        const { error: updateError } = await updateQuery;
 
         if (updateError) {
             console.error('[reject] Update error:', updateError);
             return NextResponse.json({ error: 'Fehler beim Aktualisieren.' }, { status: 500 });
         }
 
-        // Уведомляем нового партнёра
-        if (nextMaster) {
-            if (nextMaster.telegram_chat_id) {
-                const tgMessage =
-                    `<b>Neuer Auftrag (Weitergeleitet)</b>\n\n` +
-                    `<b>PLZ:</b> ${lead.plz}\n` +
-                    `<b>Schädling:</b> ${lead.schaedling || 'Nicht angegeben'}\n` +
-                    `<b>Befall:</b> ${lead.befall || '-'}\n\n` +
-                    `Jetzt im Dashboard: https://kammerjaeger-structon.de/dashboard`;
-                sendTelegramMessage(nextMaster.telegram_chat_id, tgMessage)
-                    .catch(e => console.error('[TG reject] Error:', e));
-            }
-            if (nextMaster.email) {
-                sendPartnerLeadNotification(nextMaster.email, nextMaster.name || '', lead)
-                    .catch(e => console.error('[Email reject] Error:', e));
-            }
-        } else {
-            // Admin: лид без партнёра
+        // Wenn der Lead vorher fest bei diesem Partner lag, jetzt alle übrigen Partner im Umkreis informieren
+        if (isOwnLead && remainingMasters.length > 0) {
+            await notifyMatchingPartners(remainingMasters, lead, { reopened: true });
+        }
+
+        // Wenn kein einziger Partner im Umkreis mehr übrig ist: Admin per Telegram informieren
+        if (remainingMasters.length === 0) {
             console.warn(`[leads/reject] Lead ${leadId} PLZ=${lead.plz} ist nun UNASSIGNED`);
+            await notifyAdminTelegram(
+                `<b>Lead ohne Partner (alle abgelehnt)</b>\n\n` +
+                `<b>Lead #${esc(leadId)}</b> · PLZ ${esc(lead.plz)}\n` +
+                `<b>Schädling:</b> ${esc(lead.schaedling || '-')}\n` +
+                (reason ? `<b>Letzter Grund:</b> ${esc(reason)}\n` : '') +
+                `\n<a href="${SITE.url}/admin">Im Admin Dashboard zuweisen</a>`
+            );
         }
 
         return NextResponse.json({
             success: true,
-            reassigned: !!nextMaster,
+            remainingPartners: remainingMasters.length,
             newStatus,
         });
     } catch (err) {

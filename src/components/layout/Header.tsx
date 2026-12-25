@@ -130,7 +130,7 @@ export default function Header() {
     useEffect(() => {
         // Routes that are NOT a city/service page — "Privatkunden" must never link to them
         // (e.g. /admin, /dashboard, legal pages), otherwise the user is stuck in the portal.
-        const SPECIAL_ROUTE = /^\/(geschaeftskunden|ueber-uns|kunden|dashboard|admin|partner|fuer-schaedlingsbekaempfer|agb|agb-partner|datenschutz|impressum|auth|api|favicon\.ico|robots\.txt|sitemap\.xml)(\/|$)/;
+        const SPECIAL_ROUTE = /^\/(geschaeftskunden|ueber-uns|kunden|dashboard|admin|partner|fuer-schaedlingsbekaempfer|notdienst|preise|faq|agb|agb-partner|datenschutz|impressum|auth|api|favicon\.ico|robots\.txt|sitemap\.xml)(\/|$)/;
         if (!SPECIAL_ROUTE.test(pathname)) {
             setLastCityPath(pathname);
             sessionStorage.setItem('lastCityPath', pathname);

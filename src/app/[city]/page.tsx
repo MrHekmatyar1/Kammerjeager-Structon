@@ -58,7 +58,8 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
     const faqs = isBezirk && cityData.bezirkInfo ? [
         {
             question: `Wie schnell kommt ein Kammerjäger in ${cityData.name}?`,
-            answer: `Dank unseres lokalen Netzwerks in ${cityData.name} sind wir in Notfällen meist innerhalb von 24 Stunden vor Ort – oft noch am selben Tag. In ${cityData.name} haben wir mehrere geprüfte Partner, die kurzfristig reagieren können.`
+            answer: `Dank unseres lokalen Netzwerks in ${cityData.name} sind wir in Notfällen meist innerhalb von 24 Stunden vor Ort – oft noch am selben Tag. In ${cityData.name} haben wir mehrere geprüfte Partner, die kurzfristig reagieren können.`,
+            href: '/notdienst',
         },
         {
             question: `Welche Schädlinge sind in ${cityData.name} besonders häufig?`,
@@ -66,21 +67,24 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
         },
         {
             question: `Bieten Sie in ${cityData.name} Festpreise an?`,
-            answer: `Ja, wir arbeiten ausschließlich mit transparenten Festpreisen. Nach der Ersteinschätzung – telefonisch oder vor Ort in ${cityData.name} – nennen wir Ihnen einen verbindlichen Preis ohne versteckte Kosten.`
+            answer: `Ja, wir arbeiten ausschließlich mit transparenten Festpreisen. Nach der Ersteinschätzung – telefonisch oder vor Ort in ${cityData.name} – nennen wir Ihnen einen verbindlichen Preis ohne versteckte Kosten.`,
+            href: '/preise',
         },
         {
             question: `Sind Ihre Kammerjäger in ${cityData.name} zertifiziert?`,
-            answer: `Alle unsere Partner für ${cityData.name} und Umgebung sind IHK-zertifizierte Schädlingsbekämpfer mit Sachkundenachweis nach §9 ChemG. Wir vermitteln ausschließlich geprüfte Fachbetriebe.`
+            answer: `Alle unsere Partner für ${cityData.name} und Umgebung sind IHK-zertifizierte Schädlingsbekämpfer mit Sachkundenachweis nach §9 ChemG. Wir vermitteln ausschließlich geprüfte Fachbetriebe.`,
+            href: '/faq#qualifikation',
         },
         {
             question: `Wie diskret arbeiten die Kammerjäger in ${cityData.name}?`,
-            answer: `Diskretion ist uns sehr wichtig – besonders in dicht besiedelten Bezirken wie ${cityData.name}. Die Fahrzeuge unserer Partner sind dezent beschriftet, und der Einsatz wird professionell und unauffällig durchgeführt.`
+            answer: `Diskretion ist uns sehr wichtig – besonders in dicht besiedelten Bezirken wie ${cityData.name}. Die Fahrzeuge unserer Partner sind dezent beschriftet, und der Einsatz wird professionell und unauffällig durchgeführt.`,
+            href: '/faq#diskretion',
         },
     ] : [
-        { question: `Wie schnell ist ein Kammerjäger in ${cityData.name} bei mir?`, answer: `Dank unseres lokalen Netzwerks in ${cityData.name} sind wir in Notfällen meist innerhalb von 24 Stunden vor Ort, oft sogar am selben Tag.` },
-        { question: `Bieten Sie in ${cityData.name} Festpreise an?`, answer: `Ja, wir arbeiten mit transparenten Festpreisen. Nach der telefonischen oder Vor-Ort-Analyse in ${cityData.name} nennen wir Ihnen einen garantierten Preis.` },
-        { question: `Sind Ihre Kammerjäger in ${cityData.name} zertifiziert?`, answer: `Absolut. Alle unsere Partner für ${cityData.name} und Umgebung sind geprüfte IHK-Schädlingsbekämpfer mit langjähriger Erfahrung.` },
-        { question: `Welche Schädlinge bekämpfen Sie in ${cityData.name}?`, answer: `Wir bekämpfen alle gängigen Schädlinge wie Ratten, Mäuse, Wespen, Bettwanzen, Kakerlaken und Ameisen im gesamten Stadtgebiet von ${cityData.name}.` },
+        { question: `Wie schnell ist ein Kammerjäger in ${cityData.name} bei mir?`, answer: `Dank unseres lokalen Netzwerks in ${cityData.name} sind wir in Notfällen meist innerhalb von 24 Stunden vor Ort, oft sogar am selben Tag.`, href: '/notdienst' },
+        { question: `Bieten Sie in ${cityData.name} Festpreise an?`, answer: `Ja, wir arbeiten mit transparenten Festpreisen. Nach der telefonischen oder Vor-Ort-Analyse in ${cityData.name} nennen wir Ihnen einen garantierten Preis.`, href: '/preise' },
+        { question: `Sind Ihre Kammerjäger in ${cityData.name} zertifiziert?`, answer: `Absolut. Alle unsere Partner für ${cityData.name} und Umgebung sind geprüfte IHK-Schädlingsbekämpfer mit langjähriger Erfahrung.`, href: '/faq#qualifikation' },
+        { question: `Welche Schädlinge bekämpfen Sie in ${cityData.name}?`, answer: `Wir bekämpfen alle gängigen Schädlinge wie Ratten, Mäuse, Wespen, Bettwanzen, Kakerlaken und Ameisen im gesamten Stadtgebiet von ${cityData.name}.`, href: '/faq' },
     ];
 
     return (

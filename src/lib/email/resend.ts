@@ -11,8 +11,12 @@ const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
 const FROM_EMAIL = 'onboarding@resend.dev';
 
 // ─── Уведомление партнёру о новом лиде ────────────────────────────────────
-export async function sendPartnerLeadNotification(partnerEmail: string, partnerName: string, lead: any) {
+export async function sendPartnerLeadNotification(partnerEmail: string, partnerName: string, lead: any, masterId?: number | string) {
     const subject = `Neuer Auftrag: ${lead.schaedling || 'Schädlingsbekämpfung'} in ${lead.plz}`;
+    const targetMasterId = masterId ?? lead.master_id;
+    const acceptUrl = lead?.id && targetMasterId
+        ? `https://kammerjaeger-structon.de/api/partner/leads/accept-from-email?lead_id=${lead.id}&master_id=${targetMasterId}`
+        : `https://kammerjaeger-structon.de/dashboard`;
 
     const html = `
         <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
@@ -25,14 +29,14 @@ export async function sendPartnerLeadNotification(partnerEmail: string, partnerN
 
             <!-- Urgency banner -->
             <div style="background: #C8102E; padding: 12px 32px; text-align: center;">
-                <span style="color: #fff; font-weight: 700; font-size: 15px;">Bitte reagieren Sie schnell — Aufträge werden direkt vergeben!</span>
+                <span style="color: #fff; font-weight: 700; font-size: 15px;">Schnell reagieren – wer zuerst annimmt, erhält den Auftrag!</span>
             </div>
 
             <!-- Body -->
             <div style="padding: 32px;">
                 <p style="font-size: 16px; color: #1e293b; margin: 0 0 24px; line-height: 1.6;">
                     Hallo <strong>${partnerName || 'Partner'}</strong>,<br>
-                    ein neuer qualifizierter Auftrag wurde Ihnen zugewiesen.
+                    ein neuer qualifizierter Auftrag in Ihrem Einsatzgebiet ist verfügbar. Wer zuerst annimmt, erhält den Auftrag.
                 </p>
 
                 <!-- Lead details card -->
@@ -48,7 +52,7 @@ export async function sendPartnerLeadNotification(partnerEmail: string, partnerN
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">PLZ / Ort</td>
-                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a; font-weight: 700;">${lead.plz}${lead.strasse ? ` · ${lead.strasse} ${lead.hausnummer || ''}` : ''}</td>
+                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a; font-weight: 700;">${lead.plz}</td>
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">Kundentyp</td>
@@ -67,7 +71,7 @@ export async function sendPartnerLeadNotification(partnerEmail: string, partnerN
 
                 <!-- CTA -->
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <a href="https://kammerjaeger-structon.de/api/partner/leads/accept-from-email?lead_id=${lead.id}&master_id=${lead.master_id}" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 14px 40px; border-radius: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.05em;">
+                    <a href="${acceptUrl}" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 14px 40px; border-radius: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.05em;">
                         Auftrag jetzt annehmen
                     </a>
                 </div>

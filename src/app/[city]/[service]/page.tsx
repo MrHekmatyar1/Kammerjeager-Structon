@@ -65,25 +65,30 @@ export default async function CityServicePage({ params }: { params: Promise<{ ci
             question: `Wie läuft eine ${serviceData.shortName}-Bekämpfung in ${cityData.name} ab?`,
             answer: isBezirk && info
                 ? `In ${cityData.name} – mit seiner ${info.buildingType.split(',')[0]}-Bebauung – analysiert der Kammerjäger zunächst den genauen Befall. Danach wird die effektivste und umweltschonendste Methode zur ${serviceData.shortName}-Bekämpfung eingesetzt. Sie erhalten einen schriftlichen Bericht über die durchgeführten Maßnahmen.`
-                : `Zunächst analysiert der Experte vor Ort in ${cityData.name} die Befallssituation. Danach wird die passende und umweltschonende Bekämpfungsmethode für ${serviceData.shortName} angewandt.`
+                : `Zunächst analysiert der Experte vor Ort in ${cityData.name} die Befallssituation. Danach wird die passende und umweltschonende Bekämpfungsmethode für ${serviceData.shortName} angewandt.`,
+            href: '/faq#behandlung',
         },
         {
             question: `Was kostet die Bekämpfung von ${serviceData.shortName} in ${cityData.name}?`,
-            answer: `Nach der telefonischen Ersteinschätzung oder Besichtigung in ${cityData.name} erhalten Sie einen verbindlichen Festpreis – ohne versteckte Kosten. Die genauen Kosten hängen vom Ausmaß des Befalls und der Fläche ab.`
+            answer: `Nach der telefonischen Ersteinschätzung oder Besichtigung in ${cityData.name} erhalten Sie einen verbindlichen Festpreis – ohne versteckte Kosten. Die genauen Kosten hängen vom Ausmaß des Befalls und der Fläche ab.`,
+            href: '/preise',
         },
         {
             question: `Ist die ${serviceData.shortName}-Behandlung in ${cityData.name} schädlich für Kinder und Haustiere?`,
-            answer: `Wir setzen in ${cityData.name} ausschließlich zugelassene und geprüfte Mittel ein. Der Kammerjäger informiert Sie genau, welche Vorsichtsmaßnahmen bei Kindern oder Haustieren zu beachten sind. In den meisten Fällen können die Räume kurz nach der Behandlung wieder betreten werden.`
+            answer: `Wir setzen in ${cityData.name} ausschließlich zugelassene und geprüfte Mittel ein. Der Kammerjäger informiert Sie genau, welche Vorsichtsmaßnahmen bei Kindern oder Haustieren zu beachten sind. In den meisten Fällen können die Räume kurz nach der Behandlung wieder betreten werden.`,
+            href: '/faq#sicherheit',
         },
         {
             question: `Wie schnell kann ein Kammerjäger für ${serviceData.shortName} in ${cityData.name} bei mir sein?`,
             answer: isBezirk
                 ? `Dank mehrerer lokaler Partner in ${cityData.name} können wir in Notfällen oft noch am selben Tag reagieren – spätestens aber innerhalb von 24 Stunden.`
-                : `Unser lokales Netzwerk in ${cityData.name} ermöglicht meist eine schnelle Reaktionszeit. In Notfällen ist der Fachmann oft schon am selben Tag vor Ort.`
+                : `Unser lokales Netzwerk in ${cityData.name} ermöglicht meist eine schnelle Reaktionszeit. In Notfällen ist der Fachmann oft schon am selben Tag vor Ort.`,
+            href: '/notdienst',
         },
         {
             question: `Bieten Sie nach der ${serviceData.shortName}-Bekämpfung in ${cityData.name} eine Garantie an?`,
-            answer: `Ja – wenn der Schädling nach der Behandlung erneut auftreten sollte, kommen wir nach ${cityData.name} zurück. Viele unserer Partner bieten eine Nachbehandlungsgarantie an, die im Angebot klar geregelt wird.`
+            answer: `Ja – wenn der Schädling nach der Behandlung erneut auftreten sollte, kommen wir nach ${cityData.name} zurück. Viele unserer Partner bieten eine Nachbehandlungsgarantie an, die im Angebot klar geregelt wird.`,
+            href: '/faq#behandlung',
         },
     ];
 

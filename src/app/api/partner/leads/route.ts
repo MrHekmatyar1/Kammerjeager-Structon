@@ -1,16 +1,23 @@
-// GET /api/partner/leads?status=neu,angenommen — лиды текущего партнёра
-// PATCH /api/partner/leads — обновление статуса лида (in_arbeit)
+// GET /api/partner/leads?status=neu,angenommen — Leads des Partners + offene Leads im Umkreis
+// PATCH /api/partner/leads — Status eines angenommenen Leads aktualisieren
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
+import { isMasterEligibleForLead } from '@/lib/partnerMatching';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-// ─── GET: список лидов партнёра ────────────────────────────────────────────
+function redactUnacceptedLead(lead: any) {
+    if (lead.status !== 'neu' && lead.status !== 'unassigned') return lead;
+    const { name, firma, telefon, email, strasse, hausnummer, etage, ...safe } = lead;
+    return safe;
+}
+
+// ─── GET: Liste der Leads für den Partner ──────────────────────────────────
 export async function GET(req: NextRequest) {
     try {
         const serverClient = await createServerClient();
@@ -21,10 +28,9 @@ export async function GET(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        // Найти мастера по email или user_id
         const { data: master, error: masterError } = await supabase
             .from('masters')
-            .select('id, name, email, billing_model, plz_bereiche')
+            .select('id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active')
             .or(`email.eq.${user.email},user_id.eq.${user.id}`)
             .maybeSingle();
 
@@ -34,53 +40,68 @@ export async function GET(req: NextRequest) {
         }
 
         if (!master) {
-            // Партнёр ещё не в БД — возвращаем пустой массив
             return NextResponse.json({ leads: [], master: null });
         }
 
-        // Фильтр по статусам (опционально из query params)
         const { searchParams } = new URL(req.url);
         const statusParam = searchParams.get('status');
         const statuses = statusParam
-            ? statusParam.split(',').map(s => s.trim())
+            ? statusParam.split(',').map(s => s.trim()).filter(Boolean)
             : ['neu', 'angenommen', 'in_arbeit', 'abgeschlossen', 'storniert'];
 
-        let query = supabase
+        // 1. Direkt diesem Partner zugewiesene / bereits angenommene Leads
+        const { data: ownLeads, error: ownError } = await supabase
             .from('leads')
             .select('*')
+            .eq('master_id', master.id)
             .in('status', statuses)
             .order('created_at', { ascending: false });
 
-        // Fetch leads assigned to this master, OR unassigned leads in their PLZ areas
-        if (master.plz_bereiche && master.plz_bereiche.length > 0) {
-            const parsedPlz = master.plz_bereiche
-                .flatMap((p: string) => p.split(/[\s,]+/))
-                .filter(Boolean);
-            const plzList = parsedPlz.join(','); // Format for PostgREST
-            if (plzList) {
-                query = query.or(`master_id.eq.${master.id},and(master_id.is.null,plz.in.(${plzList}))`);
-            } else {
-                query = query.eq('master_id', master.id);
-            }
-        } else {
-            query = query.eq('master_id', master.id);
-        }
-
-        const { data: leads, error: leadsError } = await query;
-
-        if (leadsError) {
-            console.error('[partner/leads] Leads fetch error:', leadsError);
+        if (ownError) {
+            console.error('[partner/leads] Own leads fetch error:', ownError);
             return NextResponse.json({ error: 'Fehler beim Laden der Leads.' }, { status: 500 });
         }
 
-        return NextResponse.json({ leads: leads || [], master });
+        // 2. Offene Pool-Leads im Umkreis (nur für aktive Partner, wenn 'neu' oder 'unassigned' angefragt)
+        const wantsOpenPool = statuses.includes('neu') || statuses.includes('unassigned');
+        let openPoolLeads: any[] = [];
+
+        if (wantsOpenPool && master.is_active === true) {
+            const openStatuses = statuses.filter(s => s === 'neu' || s === 'unassigned');
+            const { data: poolCandidates, error: poolError } = await supabase
+                .from('leads')
+                .select('*')
+                .is('master_id', null)
+                .in('status', openStatuses)
+                .order('created_at', { ascending: false })
+                .limit(200);
+
+            if (poolError) {
+                console.error('[partner/leads] Open pool fetch error:', poolError);
+                return NextResponse.json({ error: 'Fehler beim Laden der Leads.' }, { status: 500 });
+            }
+
+            openPoolLeads = (poolCandidates || []).filter(lead => isMasterEligibleForLead(master, lead));
+        }
+
+        // Kombinieren, Duplikate entfernen, neueste zuerst, Kontaktdaten vor Annahme ausblenden
+        const byId = new Map<number, any>();
+        for (const l of [...(ownLeads || []), ...openPoolLeads]) {
+            byId.set(l.id, redactUnacceptedLead(l));
+        }
+
+        const combined = Array.from(byId.values()).sort(
+            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+
+        return NextResponse.json({ leads: combined, master });
     } catch (err) {
         console.error('[partner/leads GET] Error:', err);
         return NextResponse.json({ error: 'Server-Fehler.' }, { status: 500 });
     }
 }
 
-// ─── PATCH: обновить статус лида (например: neu → in_arbeit) ──────────────
+// ─── PATCH: Status eines angenommenen Leads aktualisieren ──────────────────
 export async function PATCH(req: NextRequest) {
     try {
         const serverClient = await createServerClient();

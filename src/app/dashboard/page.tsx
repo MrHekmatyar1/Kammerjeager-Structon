@@ -53,6 +53,7 @@ export default function DashboardMarketplace() {
     const [leads, setLeads] = useState<Lead[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
     const [billingModel, setBillingModel] = useState<string>('commission');
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
@@ -86,7 +87,15 @@ export default function DashboardMarketplace() {
         }
     }, []);
 
-    useEffect(() => { loadLeads(); }, [loadLeads]);
+    useEffect(() => {
+        loadLeads();
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('taken') === 'true') {
+                setNotice('Dieser Auftrag wurde bereits von einem anderen Partner angenommen.');
+            }
+        }
+    }, [loadLeads]);
 
     // Синхронизируем data-modal-open на body чтобы layout мог скрывать стрелку, и блокируем фоновый скролл
     useEffect(() => {
@@ -113,7 +122,17 @@ export default function DashboardMarketplace() {
                 body: JSON.stringify({ leadId: selectedLead.id }),
             });
             const data = await res.json();
-            if (!res.ok) { alert(data.error || 'Fehler beim Annehmen.'); return; }
+            if (!res.ok) {
+                if (res.status === 409) {
+                    setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
+                    setSelectedLead(null);
+                    setAgreed(false);
+                    setNotice(data.error || 'Dieser Auftrag wurde bereits von einem anderen Partner angenommen.');
+                    return;
+                }
+                alert(data.error || 'Fehler beim Annehmen.');
+                return;
+            }
 
             // Убираем из списка
             setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
@@ -177,7 +196,7 @@ export default function DashboardMarketplace() {
                         Neue Aufträge
                     </h1>
                     <p className="text-slate-500 dark-subtext text-[15px] m-0">
-                        Verfügbare Aufträge in Ihrem Einsatzgebiet.
+                        Verfügbare Aufträge in Ihrem Einsatzgebiet – wer zuerst annimmt, erhält den Auftrag.
                     </p>
                 </div>
                 <div className="flex items-center gap-[12px]">
@@ -194,6 +213,14 @@ export default function DashboardMarketplace() {
                     </button>
                 </div>
             </div>
+
+            {/* Notice (e.g. lead already taken by another partner) */}
+            {notice && (
+                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-300 px-[16px] py-[12px] rounded-[8px] mb-[24px] text-[14px] flex items-center justify-between gap-[12px]">
+                    <span>{notice}</span>
+                    <button onClick={() => setNotice('')} className="bg-transparent border-none text-inherit font-bold cursor-pointer p-0 text-[18px] leading-none">×</button>
+                </div>
+            )}
 
             {/* Error */}
             {error && (
