@@ -1,19 +1,17 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import AdminNav from '@/components/admin/AdminNav';
+import { ADMIN_EMAIL } from '@/lib/security';
 
 export const metadata = {
     title: 'CRM - Kammerjaeger-Zentrale',
 };
 
-const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
-
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
     const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        // Если не авторизован или не тот email, выкидываем на главную
+    if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
         redirect('/');
     }
 
@@ -24,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 <div className="p-4 md:p-6 border-b border-[#2a2a2a] flex justify-between items-center md:block">
                     <div>
                         <h2 className="text-xl font-black text-white uppercase tracking-tight">Super<span className="text-[#C8102E]">Admin</span></h2>
-                        <p className="text-xs font-medium text-white mt-1" style={{ color: '#ffffff' }}>{session.user.email}</p>
+                        <p className="text-xs font-medium text-white mt-1" style={{ color: '#ffffff' }}>{user.email}</p>
                     </div>
                     {/* Logout button for mobile (header) */}
                     <form action="/auth/signout" method="post" className="md:hidden">

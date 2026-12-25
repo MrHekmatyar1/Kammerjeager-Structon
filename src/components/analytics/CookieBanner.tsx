@@ -20,11 +20,13 @@ export default function CookieBanner() {
 
     const accept = () => {
         localStorage.setItem(STORAGE_KEY, 'accepted');
+        window.dispatchEvent(new CustomEvent('ks-cookie-consent', { detail: 'accepted' }));
         setVisible(false);
     };
 
     const decline = () => {
         localStorage.setItem(STORAGE_KEY, 'declined');
+        window.dispatchEvent(new CustomEvent('ks-cookie-consent', { detail: 'declined' }));
         setVisible(false);
     };
 

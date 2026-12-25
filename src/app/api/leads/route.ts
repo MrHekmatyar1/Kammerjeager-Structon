@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { sendAdminNotification, sendCustomerConfirmation } from '@/lib/email/resend';
 import { findMatchingPartners, isB2BLead, notifyMatchingPartners, type MatchableMaster } from '@/lib/partnerMatching';
 import { escapeTelegramHtml as esc, notifyAdminTelegram } from '@/lib/telegram';
+import { checkRateLimit, cleanText, getClientIp } from '@/lib/security';
 import { SITE } from '@/lib/site.config';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -13,7 +14,20 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 export async function POST(req: NextRequest) {
     try {
+        const ip = getClientIp(req);
+        if (!checkRateLimit(`leads:${ip}`, 8, 10 * 60 * 1000)) {
+            return NextResponse.json(
+                { error: 'Zu viele Anfragen. Bitte versuchen Sie es in einigen Minuten erneut.' },
+                { status: 429 }
+            );
+        }
+
         const body = await req.json();
+
+        // Silent honeypot trap for automated spam bots
+        if (body?.website || body?.hp_field) {
+            return NextResponse.json({ success: true });
+        }
 
         const {
             plz, name, firma, telefon, email, schaedling, raeume, befall, zugang, zugangInfo,
@@ -24,28 +38,29 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Pflichtfelder fehlen.' }, { status: 400 });
         }
 
+        const emailClean = cleanText(email, 200).toLowerCase();
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!emailRegex.test(emailClean)) {
             return NextResponse.json({ error: 'Ungültige E-Mail-Adresse.' }, { status: 400 });
         }
 
         const entry: Record<string, unknown> = {
-            plz: plz?.trim(),
-            name: name?.trim(),
-            firma: firma?.trim() || null,
-            telefon: telefon?.trim(),
-            email: email?.trim().toLowerCase(),
-            strasse: strasse?.trim() || null,
-            hausnummer: hausnummer?.trim() || null,
-            etage: etage?.trim() || null,
-            kunde_typ: kundeTyp || null,
-            objekt_typ: objektTyp || null,
-            flaeche: flaeche || null,
-            schaedling: schaedling || null,
-            raeume: raeume || null,
-            befall: befall || null,
-            zugang: zugang || null,
-            zugang_beschreibung: zugangInfo?.trim() || null,
+            plz: cleanText(plz, 20),
+            name: cleanText(name, 150),
+            firma: cleanText(firma, 200) || null,
+            telefon: cleanText(telefon, 50),
+            email: emailClean,
+            strasse: cleanText(strasse, 150) || null,
+            hausnummer: cleanText(hausnummer, 20) || null,
+            etage: cleanText(etage, 30) || null,
+            kunde_typ: cleanText(kundeTyp, 60) || null,
+            objekt_typ: cleanText(objektTyp, 100) || null,
+            flaeche: cleanText(flaeche, 50) || null,
+            schaedling: cleanText(schaedling, 150) || null,
+            raeume: cleanText(raeume, 30) || null,
+            befall: cleanText(befall, 60) || null,
+            zugang: cleanText(zugang, 60) || null,
+            zugang_beschreibung: cleanText(zugangInfo, 1500) || null,
             created_at: new Date().toISOString(),
             status: 'neu',
             master_id: null,

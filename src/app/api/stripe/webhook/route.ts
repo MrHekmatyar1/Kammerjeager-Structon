@@ -7,6 +7,9 @@ const supabaseAdmin = () => createClient(
     process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+// In-memory replay guard for same-instance duplicate Stripe deliveries
+const processedEventIds = new Set<string>();
+
 export async function POST(req: NextRequest) {
     const payload = await req.text();
     const sig = req.headers.get('stripe-signature');
@@ -21,41 +24,58 @@ export async function POST(req: NextRequest) {
         event = stripe.webhooks.constructEvent(payload, sig, webhookSecret);
     } catch (err: any) {
         console.error('[stripe/webhook] Signature error:', err.message);
-        return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
+        return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+    }
+
+    if (processedEventIds.has(event.id)) {
+        return NextResponse.json({ received: true, duplicate: true });
     }
 
     if (event.type === 'checkout.session.completed') {
         const session = event.data.object as any;
-        const masterId = session.client_reference_id || session.metadata?.master_id;
-        const creditsAdded = parseInt(session.metadata?.credits_added || '0', 10);
 
-        if (masterId && creditsAdded > 0) {
+        // Only credit if Stripe actually confirmed payment
+        if (session.payment_status !== 'paid') {
+            return NextResponse.json({ received: true, skipped: 'unpaid' });
+        }
+
+        const masterId = session.client_reference_id || session.metadata?.master_id;
+        // Derive credits from Stripe's verified amount_total (in cents), falling back to metadata
+        const amountFromStripe = typeof session.amount_total === 'number'
+            ? Math.round(session.amount_total / 100)
+            : parseInt(session.metadata?.credits_added || '0', 10);
+
+        if (masterId && Number.isFinite(amountFromStripe) && amountFromStripe > 0) {
             const supabase = supabaseAdmin();
-            
-            // Get current credits
+
             const { data: master } = await supabase
                 .from('masters')
                 .select('credits')
                 .eq('id', masterId)
                 .single();
-                
-            const currentCredits = master?.credits || 0;
-            const newCredits = currentCredits + creditsAdded;
 
-            // Update master
+            if (!master) {
+                console.error('[stripe/webhook] Master not found:', masterId);
+                return NextResponse.json({ error: 'Master not found' }, { status: 404 });
+            }
+
+            const newCredits = (master.credits || 0) + amountFromStripe;
+
             const { error } = await supabase
                 .from('masters')
                 .update({ credits: newCredits })
                 .eq('id', masterId);
-                
+
             if (error) {
                 console.error('[stripe/webhook] Error updating credits:', error);
                 return NextResponse.json({ error: 'Database update failed' }, { status: 500 });
             }
-            
-            console.log(`[stripe/webhook] Successfully added ${creditsAdded} credits to Master ${masterId}`);
+
+            processedEventIds.add(event.id);
+            if (processedEventIds.size > 2000) processedEventIds.clear();
+            console.log(`[stripe/webhook] Successfully added ${amountFromStripe} credits to Master ${masterId}`);
         } else {
-            console.error('[stripe/webhook] Missing masterId or credits_added in session metadata');
+            console.error('[stripe/webhook] Missing masterId or amount in session');
         }
     }
 

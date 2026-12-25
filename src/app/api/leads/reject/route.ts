@@ -15,6 +15,7 @@ import {
     notifyMatchingPartners,
 } from '@/lib/partnerMatching';
 import { escapeTelegramHtml as esc, notifyAdminTelegram } from '@/lib/telegram';
+import { findMasterForUser } from '@/lib/security';
 import { SITE } from '@/lib/site.config';
 
 const supabaseAdmin = () => createClient(
@@ -37,11 +38,11 @@ export async function POST(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        const { data: currentMaster } = await supabase
-            .from('masters')
-            .select('id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .single();
+        const { data: currentMaster } = await findMasterForUser(
+            supabase,
+            user,
+            'id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active'
+        );
 
         if (!currentMaster) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });

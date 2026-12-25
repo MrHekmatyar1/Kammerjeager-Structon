@@ -7,6 +7,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server';
 import { sendClientStatusUpdate, sendCompletionLinkEmail } from '@/lib/email/resend';
 import { getLeadPricing } from '@/lib/pricing';
 import { isB2BLead, isMasterInArea } from '@/lib/partnerMatching';
+import { findMasterForUser } from '@/lib/security';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,11 +29,11 @@ export async function POST(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        const { data: master } = await supabase
-            .from('masters')
-            .select('id, user_id, name, email, credits, billing_model, plz_bereiche, pests_handled, is_active')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .single();
+        const { data: master } = await findMasterForUser(
+            supabase,
+            user,
+            'id, user_id, name, email, credits, billing_model, plz_bereiche, pests_handled, is_active'
+        );
 
         if (!master) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });

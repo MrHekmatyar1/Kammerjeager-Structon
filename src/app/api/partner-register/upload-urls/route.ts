@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ensureDocsBucket } from '@/lib/partnerVerification';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 import {
     PARTNER_DOCS_BUCKET,
     PARTNER_DOC_TYPES,
@@ -14,6 +15,14 @@ import {
 // documents straight into the PRIVATE storage bucket (avoids the serverless body limit).
 export async function POST(req: NextRequest) {
     try {
+        const ip = getClientIp(req);
+        if (!checkRateLimit(`partner-upload:${ip}`, 10, 15 * 60 * 1000)) {
+            return NextResponse.json(
+                { error: 'Zu viele Upload-Versuche. Bitte warten Sie einige Minuten.' },
+                { status: 429 }
+            );
+        }
+
         const { files } = await req.json();
 
         if (!Array.isArray(files) || files.length !== PARTNER_DOC_TYPES.length) {

@@ -1,22 +1,26 @@
 import { Resend } from 'resend';
+import { escapeHtml as esc, signEmailAcceptToken } from '@/lib/security';
+import { SITE } from '@/lib/site.config';
 
 // Если ключ отсутствует, мы используем fallback-режим
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 // Эмейл, на который будут приходить уведомления о заявках
-const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
+const ADMIN_EMAIL = SITE.emailAdmin;
 
 // Отправитель. Пока домен не подтвержден в Resend, можно использовать только тестовый адрес
-const FROM_EMAIL = 'onboarding@resend.dev';
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
 
 // ─── Уведомление партнёру о новом лиде ────────────────────────────────────
 export async function sendPartnerLeadNotification(partnerEmail: string, partnerName: string, lead: any, masterId?: number | string) {
     const subject = `Neuer Auftrag: ${lead.schaedling || 'Schädlingsbekämpfung'} in ${lead.plz}`;
     const targetMasterId = masterId ?? lead.master_id;
-    const acceptUrl = lead?.id && targetMasterId
-        ? `https://kammerjaeger-structon.de/api/partner/leads/accept-from-email?lead_id=${lead.id}&master_id=${targetMasterId}`
-        : `https://kammerjaeger-structon.de/dashboard`;
+    let acceptUrl = `${SITE.url}/dashboard`;
+    if (lead?.id && targetMasterId) {
+        const token = signEmailAcceptToken(lead.id, targetMasterId);
+        acceptUrl = `${SITE.url}/api/partner/leads/accept-from-email?lead_id=${encodeURIComponent(String(lead.id))}&master_id=${encodeURIComponent(String(targetMasterId))}&token=${token}`;
+    }
 
     const html = `
         <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
@@ -35,7 +39,7 @@ export async function sendPartnerLeadNotification(partnerEmail: string, partnerN
             <!-- Body -->
             <div style="padding: 32px;">
                 <p style="font-size: 16px; color: #1e293b; margin: 0 0 24px; line-height: 1.6;">
-                    Hallo <strong>${partnerName || 'Partner'}</strong>,<br>
+                    Hallo <strong>${esc(partnerName || 'Partner')}</strong>,<br>
                     ein neuer qualifizierter Auftrag in Ihrem Einsatzgebiet ist verfügbar. Wer zuerst annimmt, erhält den Auftrag.
                 </p>
 
@@ -47,24 +51,24 @@ export async function sendPartnerLeadNotification(partnerEmail: string, partnerN
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; width: 40%; font-weight: 600;">Schädling</td>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a; font-weight: 700;">
-                                <span style="background: #fef2f2; color: #C8102E; padding: 2px 10px; border-radius: 20px; font-size: 13px;">${lead.schaedling || 'Nicht angegeben'}</span>
+                                <span style="background: #fef2f2; color: #C8102E; padding: 2px 10px; border-radius: 20px; font-size: 13px;">${esc(lead.schaedling || 'Nicht angegeben')}</span>
                             </td>
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">PLZ / Ort</td>
-                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a; font-weight: 700;">${lead.plz}</td>
+                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a; font-weight: 700;">${esc(lead.plz)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">Kundentyp</td>
-                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a;">${lead.kunde_typ || '-'} ${lead.objekt_typ ? `(${lead.objekt_typ})` : ''}</td>
+                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a;">${esc(lead.kunde_typ || '-')} ${lead.objekt_typ ? `(${esc(lead.objekt_typ)})` : ''}</td>
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; font-weight: 600;">Befall / Räume</td>
-                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a;">${lead.befall || '-'} ${lead.raeume ? `· ${lead.raeume} Räume` : ''}</td>
+                            <td style="padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #0f172a;">${esc(lead.befall || '-')} ${lead.raeume ? `· ${esc(lead.raeume)} Räume` : ''}</td>
                         </tr>
                         <tr>
                             <td style="padding: 8px 0; font-size: 13px; color: #64748b; font-weight: 600;">Zugang</td>
-                            <td style="padding: 8px 0; font-size: 14px; color: #0f172a;">${lead.zugang || 'Normal'} ${lead.zugang_beschreibung ? `· ${lead.zugang_beschreibung}` : ''}</td>
+                            <td style="padding: 8px 0; font-size: 14px; color: #0f172a;">${esc(lead.zugang || 'Normal')} ${lead.zugang_beschreibung ? `· ${esc(lead.zugang_beschreibung)}` : ''}</td>
                         </tr>
                     </table>
                 </div>
@@ -125,13 +129,13 @@ export async function sendClientStatusUpdate(lead: any, partnerName?: string, de
             </div>
             <div style="padding: 32px;">
                 <p style="font-size: 16px; color: #1e293b; margin: 0 0 20px; line-height: 1.6;">
-                    Hallo <strong>${lead.name}</strong>,<br>
-                    ein zertifizierter Schädlingsbekämpfer${partnerName ? ` (<strong>${partnerName}</strong>)` : ''} hat Ihren Auftrag angenommen und wird sich <strong>in Kürze bei Ihnen melden</strong>.
+                    Hallo <strong>${esc(lead.name)}</strong>,<br>
+                    ein zertifizierter Schädlingsbekämpfer${partnerName ? ` (<strong>${esc(partnerName)}</strong>)` : ''} hat Ihren Auftrag angenommen und wird sich <strong>in Kürze bei Ihnen melden</strong>.
                 </p>
                 <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin-bottom: 24px;">
                     <div style="font-weight: 700; color: #166534; margin-bottom: 8px;">Was passiert als nächstes?</div>
                     <p style="color: #15803d; font-size: 14px; margin: 0; line-height: 1.7;">
-                        Der Experte wird Sie unter <strong>${lead.telefon}</strong> kontaktieren, um einen Termin zu vereinbaren und alle Details zu besprechen.
+                        Der Experte wird Sie unter <strong>${esc(lead.telefon)}</strong> kontaktieren, um einen Termin zu vereinbaren und alle Details zu besprechen.
                     </p>
                 </div>
                 <p style="font-size: 13px; color: #64748b; line-height: 1.7; margin: 0;">
@@ -153,9 +157,8 @@ export async function sendClientStatusUpdate(lead: any, partnerName?: string, de
 
     try {
         const payload: any = { from: FROM_EMAIL, to: lead.email, subject, html };
-        
+
         if (delayMinutes > 0) {
-            // Calculate scheduled_at ISO8601 string in UTC
             const scheduledDate = new Date(Date.now() + delayMinutes * 60 * 1000);
             payload.scheduled_at = scheduledDate.toISOString();
         }
@@ -183,27 +186,30 @@ export async function cancelScheduledEmail(emailId: string) {
 export async function sendAdminNotification(lead: any) {
     const isB2B = lead.kunde_typ === 'B2B' || lead.kunde_typ === 'Firmenkunde' || lead.kunde_typ === 'Öffentlicher Sektor' || !!lead.firma;
     const subject = isB2B
-        ? `🚨 GEWERBE-ANFRAGE (Sofort): ${lead.firma || lead.name} (${lead.schaedling || 'Gewerbe'}) in ${lead.plz}`
+        ? `GEWERBE-ANFRAGE (Sofort): ${lead.firma || lead.name} (${lead.schaedling || 'Gewerbe'}) in ${lead.plz}`
         : `NEUER LEAD: ${lead.schaedling || 'Schädlingsbekämpfung'} in ${lead.plz}`;
-    
+
+    const safeTelHref = encodeURIComponent(String(lead.telefon || ''));
+    const safeMailHref = encodeURIComponent(String(lead.email || ''));
+
     const html = isB2B ? `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
             <div style="background: #1e293b; color: #ffffff; padding: 20px; text-align: center;">
-                <h2 style="margin: 0; font-size: 20px;">🚨 Neue Gewerbe-Anfrage (Sofort Anrufen!)</h2>
+                <h2 style="margin: 0; font-size: 20px;">Neue Gewerbe-Anfrage</h2>
             </div>
             <div style="padding: 24px;">
-                <p><strong>Firma / Betrieb:</strong> ${lead.firma || 'Nicht angegeben'}</p>
-                <p><strong>Ansprechpartner:</strong> ${lead.name}</p>
-                <p><strong>Branche / Objekt:</strong> ${lead.objekt_typ || '-'}</p>
-                <p><strong>Schädling / Bedarf:</strong> ${lead.schaedling || '-'}</p>
-                <p><strong>Telefon:</strong> <a href="tel:${lead.telefon}">${lead.telefon}</a></p>
-                <p><strong>E-Mail:</strong> <a href="mailto:${lead.email}">${lead.email}</a></p>
-                <p><strong>PLZ / Ort:</strong> ${lead.plz}</p>
+                <p><strong>Firma / Betrieb:</strong> ${esc(lead.firma || 'Nicht angegeben')}</p>
+                <p><strong>Ansprechpartner:</strong> ${esc(lead.name)}</p>
+                <p><strong>Branche / Objekt:</strong> ${esc(lead.objekt_typ || '-')}</p>
+                <p><strong>Schädling / Bedarf:</strong> ${esc(lead.schaedling || '-')}</p>
+                <p><strong>Telefon:</strong> <a href="tel:${safeTelHref}">${esc(lead.telefon)}</a></p>
+                <p><strong>E-Mail:</strong> <a href="mailto:${safeMailHref}">${esc(lead.email)}</a></p>
+                <p><strong>PLZ / Ort:</strong> ${esc(lead.plz)}</p>
                 <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
                 <p><strong>Nachricht / Details:</strong></p>
-                <p style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; white-space: pre-wrap;">${lead.zugang_beschreibung || 'Keine zusätzliche Nachricht angegeben.'}</p>
+                <p style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; white-space: pre-wrap;">${esc(lead.zugang_beschreibung || 'Keine zusätzliche Nachricht angegeben.')}</p>
                 <div style="margin-top: 24px; text-align: center;">
-                    <a href="https://kammerjaeger-structon.de/admin" style="display: inline-block; background: #C8102E; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+                    <a href="${SITE.url}/admin" style="display: inline-block; background: #C8102E; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
                         Im Admin Dashboard öffnen
                     </a>
                 </div>
@@ -211,17 +217,17 @@ export async function sendAdminNotification(lead: any) {
         </div>
     ` : `
         <h2>Neue Kundenanfrage</h2>
-        <p><strong>PLZ/Ort:</strong> ${lead.plz}</p>
-        <p><strong>Name:</strong> ${lead.name}</p>
-        <p><strong>Telefon:</strong> ${lead.telefon}</p>
-        <p><strong>Email:</strong> ${lead.email}</p>
-        <p><strong>Firma:</strong> ${lead.firma || '-'}</p>
+        <p><strong>PLZ/Ort:</strong> ${esc(lead.plz)}</p>
+        <p><strong>Name:</strong> ${esc(lead.name)}</p>
+        <p><strong>Telefon:</strong> ${esc(lead.telefon)}</p>
+        <p><strong>Email:</strong> ${esc(lead.email)}</p>
+        <p><strong>Firma:</strong> ${esc(lead.firma || '-')}</p>
         <hr />
-        <p><strong>Schädling:</strong> ${lead.schaedling || '-'}</p>
-        <p><strong>Räume:</strong> ${lead.raeume || '-'}</p>
-        <p><strong>Befall:</strong> ${lead.befall || '-'}</p>
-        <p><strong>Zugang:</strong> ${lead.zugang || '-'}</p>
-        <p><strong>Beschreibung:</strong> ${lead.zugang_beschreibung || '-'}</p>
+        <p><strong>Schädling:</strong> ${esc(lead.schaedling || '-')}</p>
+        <p><strong>Räume:</strong> ${esc(lead.raeume || '-')}</p>
+        <p><strong>Befall:</strong> ${esc(lead.befall || '-')}</p>
+        <p><strong>Zugang:</strong> ${esc(lead.zugang || '-')}</p>
+        <p><strong>Beschreibung:</strong> ${esc(lead.zugang_beschreibung || '-')}</p>
         <br />
         <p style="font-size: 10px; color: #aaaaaa;">kammerjaeger-structon.de</p>
     `;
@@ -230,8 +236,6 @@ export async function sendAdminNotification(lead: any) {
         console.log('--- [EMAIL FALLBACK] ADMIN NOTIFICATION ---');
         console.log(`TO: ${ADMIN_EMAIL}`);
         console.log(`SUBJECT: ${subject}`);
-        console.log(html);
-        console.log('-------------------------------------------');
         return { success: true, fallback: true };
     }
 
@@ -262,23 +266,22 @@ export async function sendCustomerConfirmation(lead: any) {
     const subject = isB2B
         ? 'Ihre B2B-Anfrage bei Kammerjäger Structon'
         : 'Ihre Anfrage bei Kammerjäger Structon';
-    
+
     const html = isB2B ? `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
             <h2 style="color: #C8102E;">Vielen Dank für Ihre Geschäftskunden-Anfrage!</h2>
-            <p>Hallo <strong>${lead.name}</strong>,</p>
-            <p>wir haben Ihre Anfrage für <strong>${lead.firma || 'Ihr Unternehmen'}</strong> zum Thema <strong>${lead.schaedling || 'Schädlingsschutz'}</strong> erfolgreich entgegengenommen.</p>
-            <p>Unser B2B-Team wird sich zeitnah telefonisch unter <strong>${lead.telefon}</strong> bei Ihnen melden, um die Situation diskret abzustimmen und eine maßgeschneiderte Lösung anzubieten.</p>
+            <p>Hallo <strong>${esc(lead.name)}</strong>,</p>
+            <p>wir haben Ihre Anfrage für <strong>${esc(lead.firma || 'Ihr Unternehmen')}</strong> zum Thema <strong>${esc(lead.schaedling || 'Schädlingsschutz')}</strong> erfolgreich entgegengenommen.</p>
+            <p>Unser B2B-Team wird sich zeitnah telefonisch unter <strong>${esc(lead.telefon)}</strong> bei Ihnen melden, um die Situation diskret abzustimmen und eine passende Lösung anzubieten.</p>
             <br />
             <p>Mit freundlichen Grüßen,</p>
             <p><strong>Ihr Kammerjäger Structon Team</strong></p>
         </div>
     ` : `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-            <h2 style="color: #C8102E;">Vielen Dank für Ihre Anfrage, ${lead.name}!</h2>
-            <p>Wir haben Ihr Problem mit <strong>${lead.schaedling || 'Schädlingen'}</strong> in unserem System erfasst.</p>
-            <p>Einer unserer zertifizierten Experten in Ihrer Nähe wird sich in Kürze unter der Telefonnummer <strong>${lead.telefon}</strong> bei Ihnen melden, um die Details und den Preis zu besprechen.</p>
-            <p>Sollten Sie sofortige Hilfe benötigen, sind wir 24/7 für Sie da.</p>
+            <h2 style="color: #C8102E;">Vielen Dank für Ihre Anfrage, ${esc(lead.name)}!</h2>
+            <p>Wir haben Ihr Problem mit <strong>${esc(lead.schaedling || 'Schädlingen')}</strong> in unserem System erfasst.</p>
+            <p>Einer unserer Fachbetriebe in Ihrer Nähe wird sich in Kürze unter der Telefonnummer <strong>${esc(lead.telefon)}</strong> bei Ihnen melden, um die Details und den Preis zu besprechen.</p>
             <br />
             <p>Mit freundlichen Grüßen,</p>
             <p><strong>Ihr Kammerjäger Structon Team</strong></p>
@@ -289,8 +292,6 @@ export async function sendCustomerConfirmation(lead: any) {
         console.log('--- [EMAIL FALLBACK] CUSTOMER CONFIRMATION ---');
         console.log(`TO: ${lead.email}`);
         console.log(`SUBJECT: ${subject}`);
-        console.log(html);
-        console.log('----------------------------------------------');
         return { success: true, fallback: true };
     }
 
@@ -326,13 +327,13 @@ export async function sendCompletionLinkEmail(partnerEmail: string, partnerName:
             </div>
             <div style="padding: 32px;">
                 <p style="font-size: 16px; color: #1e293b; margin: 0 0 24px; line-height: 1.6;">
-                    Hallo <strong>${partnerName}</strong>,<br>
-                    Sie haben kürzlich den Auftrag in <strong>${lead.plz}</strong> übernommen. 
+                    Hallo <strong>${esc(partnerName)}</strong>,<br>
+                    Sie haben kürzlich den Auftrag in <strong>${esc(lead.plz)}</strong> übernommen.
                     Sobald Sie die Arbeit vor Ort abgeschlossen haben, bestätigen Sie dies bitte über den untenstehenden Button.
                 </p>
 
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <a href="https://kammerjaeger-structon.de/partner/confirm/${lead.id}" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 14px 40px; border-radius: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.05em;">
+                    <a href="${SITE.url}/partner/confirm/${encodeURIComponent(String(lead.id))}" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 14px 40px; border-radius: 8px; font-weight: 700; font-size: 15px; letter-spacing: 0.05em;">
                         Auftrag jetzt abschließen
                     </a>
                 </div>
@@ -373,9 +374,11 @@ export async function sendCompletionLinkEmail(partnerEmail: string, partnerName:
 export async function sendTerminUpdateEmail(partnerEmail: string, partnerName: string, lead: any) {
     const subject = `Termin / Daten aktualisiert: ${lead.plz}`;
 
-    const terminText = lead.termin_time 
+    const terminText = lead.termin_time
         ? new Date(lead.termin_time).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) + ' Uhr'
         : 'Noch nicht festgelegt';
+
+    const safeTelHref = encodeURIComponent(String(lead.telefon || ''));
 
     const html = `
         <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
@@ -385,18 +388,18 @@ export async function sendTerminUpdateEmail(partnerEmail: string, partnerName: s
             </div>
             <div style="padding: 32px;">
                 <p style="font-size: 16px; color: #1e293b; margin: 0 0 24px; line-height: 1.6;">
-                    Hallo <strong>${partnerName}</strong>,<br>
-                    der Kunde für den Auftrag in <strong>${lead.plz}</strong> hat seine Daten oder den gewünschten Termin aktualisiert.
+                    Hallo <strong>${esc(partnerName)}</strong>,<br>
+                    der Kunde für den Auftrag in <strong>${esc(lead.plz)}</strong> hat seine Daten oder den gewünschten Termin aktualisiert.
                 </p>
 
                 <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin-bottom: 24px;">
-                    <p style="margin: 0 0 8px; font-size: 14px; color: #475569;"><strong>Neuer Termin:</strong> ${terminText}</p>
-                    <p style="margin: 0 0 8px; font-size: 14px; color: #475569;"><strong>Kunde:</strong> ${lead.name}</p>
-                    <p style="margin: 0; font-size: 14px; color: #475569;"><strong>Telefon:</strong> <a href="tel:${lead.telefon}" style="color: #1d4ed8; text-decoration: none;">${lead.telefon}</a></p>
+                    <p style="margin: 0 0 8px; font-size: 14px; color: #475569;"><strong>Neuer Termin:</strong> ${esc(terminText)}</p>
+                    <p style="margin: 0 0 8px; font-size: 14px; color: #475569;"><strong>Kunde:</strong> ${esc(lead.name)}</p>
+                    <p style="margin: 0; font-size: 14px; color: #475569;"><strong>Telefon:</strong> <a href="tel:${safeTelHref}" style="color: #1d4ed8; text-decoration: none;">${esc(lead.telefon)}</a></p>
                 </div>
 
                 <div style="text-align: center;">
-                    <a href="https://kammerjaeger-structon.de/dashboard/orders" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 700; font-size: 14px;">
+                    <a href="${SITE.url}/dashboard/orders" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 700; font-size: 14px;">
                         Zum Dashboard
                     </a>
                 </div>

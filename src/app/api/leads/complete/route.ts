@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getLeadPricing } from '@/lib/pricing';
+import { findMasterForUser } from '@/lib/security';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -34,11 +35,7 @@ export async function POST(req: NextRequest) {
         const supabase = supabaseAdmin();
 
         // Находим мастера
-        const { data: master } = await supabase
-            .from('masters')
-            .select('id, name, billing_model, credits')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .single();
+        const { data: master } = await findMasterForUser(supabase, user, 'id, name, billing_model, credits');
 
         if (!master) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });

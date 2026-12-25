@@ -1,10 +1,20 @@
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { ADMIN_EMAIL } from '@/lib/security';
 import LeadsTable from '@/components/admin/LeadsTable';
 import { getMasters } from './actions';
 
 export const revalidate = 0; // Всегда свежие данные для админки
 
 export default async function AdminPage() {
+    // Defense-in-depth: verify admin identity inside the page itself (not only in layout)
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
+        redirect('/');
+    }
+
     // Получаем все лиды, сортируем по дате создания (новые сверху)
     const { data: leads, error } = await supabaseAdmin
         .from('leads')

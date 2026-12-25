@@ -5,15 +5,50 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES } from '@/lib/partnerDocs';
 import { findAuthUserByEmail, flagUserVerified } from '@/lib/partnerVerification';
+import { ADMIN_EMAIL } from '@/lib/security';
 
-const ADMIN_EMAIL = 'edorkalchuk@gmail.com';
+/**
+ * Verified server-side admin check using supabase.auth.getUser()
+ * (never trusts unverified cookie payload from getSession()).
+ */
+async function assertAdmin() {
+    const supabase = await createClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
+        throw new Error('Unauthorized');
+    }
+    return user;
+}
+
+const ALLOWED_LEAD_STATUSES = [
+    'neu', 'unassigned', 'angenommen', 'kontaktiert', 'termin_vereinbart',
+    'in_arbeit', 'in_bearbeitung', 'abgeschlossen', 'storniert',
+];
+
+const MASTER_EDIT_FIELDS = [
+    'name', 'firma', 'phone', 'email', 'is_active',
+    'telegram_chat_id', 'billing_model', 'plz_bereiche', 'pests_handled', 'credits',
+] as const;
+
+const LEAD_EDIT_FIELDS = [
+    'plz', 'name', 'firma', 'telefon', 'email', 'strasse', 'hausnummer', 'etage',
+    'kunde_typ', 'objekt_typ', 'flaeche', 'schaedling', 'raeume', 'befall',
+    'zugang', 'zugang_beschreibung', 'status', 'termin_time',
+] as const;
+
+function pickAllowed(input: Record<string, any>, allowed: readonly string[]) {
+    const out: Record<string, any> = {};
+    if (!input || typeof input !== 'object') return out;
+    for (const key of allowed) {
+        if (input[key] !== undefined) out[key] = input[key];
+    }
+    return out;
+}
 
 export async function updateLeadStatus(id: number, status: string) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
+    await assertAdmin();
+    if (!ALLOWED_LEAD_STATUSES.includes(status)) {
+        throw new Error('Invalid status');
     }
 
     const { error } = await supabaseAdmin
@@ -26,19 +61,12 @@ export async function updateLeadStatus(id: number, status: string) {
         throw new Error('Failed to update lead');
     }
 
-    // Refresh the admin page data
     revalidatePath('/admin');
-    
     return { success: true };
 }
 
 export async function getMasters() {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
+    await assertAdmin();
 
     const { data, error } = await supabaseAdmin
         .from('masters')
@@ -54,24 +82,19 @@ export async function getMasters() {
 }
 
 export async function assignLeadManually(
-    leadId: number, 
-    masterId: number, 
-    overrideType: string | null, 
+    leadId: number,
+    masterId: number,
+    overrideType: string | null,
     overrideValue: number | null
 ) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    await assertAdmin();
 
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
-
-    const updates: any = {
+    const updates: Record<string, any> = {
         master_id: masterId,
         status: 'neu',
     };
 
-    if (overrideType) {
+    if (overrideType && ['free', 'fixed', 'percentage'].includes(overrideType)) {
         updates.billing_override_type = overrideType;
         updates.billing_override_value = overrideValue;
     } else {
@@ -89,24 +112,21 @@ export async function assignLeadManually(
         throw new Error('Failed to assign lead');
     }
 
-    // TODO: Send Telegram notification to the master here?
-    // We can do it asynchronously.
-
     revalidatePath('/admin');
     return { success: true };
 }
 
 export async function updateMasterProfile(id: number, updates: any) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    await assertAdmin();
 
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
+    const safeUpdates = pickAllowed(updates, MASTER_EDIT_FIELDS);
+    if (Object.keys(safeUpdates).length === 0) {
+        return { success: true };
     }
 
     const { error } = await supabaseAdmin
         .from('masters')
-        .update(updates)
+        .update(safeUpdates)
         .eq('id', id);
 
     if (error) {
@@ -115,7 +135,7 @@ export async function updateMasterProfile(id: number, updates: any) {
     }
 
     // Admin activating a master counts as approval -> remember it on the auth user
-    if (updates?.is_active === true) {
+    if (safeUpdates.is_active === true) {
         const { data: m } = await supabaseAdmin.from('masters').select('user_id').eq('id', id).maybeSingle();
         if (m?.user_id) await flagUserVerified(m.user_id, true);
     }
@@ -125,17 +145,12 @@ export async function updateMasterProfile(id: number, updates: any) {
 }
 
 export async function setFreeLeads(id: number, days: number) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
+    await assertAdmin();
 
     let free_leads_until = null;
-    if (days > 0) {
+    if (Number.isFinite(days) && days > 0) {
         const date = new Date();
-        date.setDate(date.getDate() + days);
+        date.setDate(date.getDate() + Math.min(days, 3650));
         free_leads_until = date.toISOString();
     }
 
@@ -154,24 +169,17 @@ export async function setFreeLeads(id: number, days: number) {
 }
 
 export async function getKundenUsers() {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    await assertAdmin();
 
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
-
-    // Retrieve users from auth using supabaseAdmin
     const { data, error } = await supabaseAdmin.auth.admin.listUsers();
-    
+
     if (error) {
         console.error('[Admin] Error fetching users:', error);
         throw new Error('Failed to fetch kunden users');
     }
 
-    // Filter by role 'kunden'
     const kunden = data.users.filter(u => u.user_metadata?.role === 'kunden');
-    
+
     return kunden.map(u => ({
         id: u.id,
         email: u.email,
@@ -183,22 +191,19 @@ export async function getKundenUsers() {
     }));
 }
 
-export async function updateKundeProfile(id: string, updates: { name?: string, email?: string, password?: string, telefon?: string, firma?: string }) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
+export async function updateKundeProfile(
+    id: string,
+    updates: { name?: string; email?: string; password?: string; telefon?: string; firma?: string }
+) {
+    await assertAdmin();
 
     const adminUpdates: any = {};
     if (updates.email) adminUpdates.email = updates.email;
     if (updates.password) adminUpdates.password = updates.password;
     if (updates.name !== undefined || updates.telefon !== undefined || updates.firma !== undefined) {
-        // Fetch existing metadata to preserve role and other fields
         const { data: userData } = await supabaseAdmin.auth.admin.getUserById(id);
         const existingMeta = userData.user?.user_metadata || {};
-        
+
         adminUpdates.user_metadata = { ...existingMeta };
         if (updates.name !== undefined) adminUpdates.user_metadata.name = updates.name;
         if (updates.telefon !== undefined) adminUpdates.user_metadata.telefon = updates.telefon;
@@ -217,9 +222,7 @@ export async function updateKundeProfile(id: string, updates: { name?: string, e
 }
 
 export async function deleteLead(id: number) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.email !== ADMIN_EMAIL) throw new Error('Unauthorized');
+    await assertAdmin();
 
     const { error } = await supabaseAdmin.from('leads').delete().eq('id', id);
     if (error) {
@@ -232,9 +235,7 @@ export async function deleteLead(id: number) {
 }
 
 export async function deleteMaster(id: number) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.email !== ADMIN_EMAIL) throw new Error('Unauthorized');
+    await assertAdmin();
 
     const { error } = await supabaseAdmin.from('masters').delete().eq('id', id);
     if (error) {
@@ -247,9 +248,7 @@ export async function deleteMaster(id: number) {
 }
 
 export async function deleteKunde(id: string) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.email !== ADMIN_EMAIL) throw new Error('Unauthorized');
+    await assertAdmin();
 
     const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
     if (error) {
@@ -261,18 +260,17 @@ export async function deleteKunde(id: string) {
     return { success: true };
 }
 
-
 export async function updateLeadProfile(id: number, updates: any) {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
+    await assertAdmin();
 
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
+    const safeUpdates = pickAllowed(updates, LEAD_EDIT_FIELDS);
+    if (Object.keys(safeUpdates).length === 0) {
+        return { success: true };
     }
 
     const { error } = await supabaseAdmin
         .from('leads')
-        .update(updates)
+        .update(safeUpdates)
         .eq('id', id);
 
     if (error) {
@@ -284,16 +282,7 @@ export async function updateLeadProfile(id: number, updates: any) {
     return { success: true };
 }
 
-
 // ─── Partner-Prüfung (Nachweise: Gewerbeanmeldung, Sachkundenachweis, Haftpflicht) ───────────────
-
-async function assertAdmin() {
-    const supabase = await createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.email !== ADMIN_EMAIL) {
-        throw new Error('Unauthorized');
-    }
-}
 
 const DOCS_MARKER_RE = /\[Dokumente: ([0-9a-f-]{36})\]\s*/i;
 
@@ -354,7 +343,6 @@ export async function approvePartnerAnfrage(id: number | string) {
         throw new Error('Failed to approve partner');
     }
 
-    // Mark the auth user as verified + activate an existing master profile
     const user = await findAuthUserByEmail(row.email);
     if (user) await flagUserVerified(user.id, true);
     await supabaseAdmin.from('masters').update({ is_active: true }).ilike('email', row.email);
@@ -380,7 +368,6 @@ export async function rejectPartnerAnfrage(id: number | string) {
         throw new Error('Failed to reject partner');
     }
 
-    // Revoke verification + deactivate profile
     const user = await findAuthUserByEmail(row.email);
     if (user) await flagUserVerified(user.id, false);
     await supabaseAdmin.from('masters').update({ is_active: false }).ilike('email', row.email);

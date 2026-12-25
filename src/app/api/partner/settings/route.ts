@@ -3,6 +3,7 @@ import { createClient as createServerClient } from '@/lib/supabase/server';
 import { createClient } from '@supabase/supabase-js';
 import { isPartnerVerified, flagUserVerified } from '@/lib/partnerVerification';
 import { notifyAdminTelegram, escapeTelegramHtml as esc } from '@/lib/telegram';
+import { findMasterForUser } from '@/lib/security';
 import { SITE } from '@/lib/site.config';
 
 const supabaseAdmin = () => createClient(
@@ -19,11 +20,7 @@ export async function GET(req: NextRequest) {
         }
 
         const supabase = supabaseAdmin();
-        const { data: master, error } = await supabase
-            .from('masters')
-            .select('*')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .maybeSingle();
+        const { data: master, error } = await findMasterForUser(supabase, user, '*');
 
         if (error) {
             console.error('[partner/settings GET] Error:', error);
@@ -62,11 +59,7 @@ export async function POST(req: NextRequest) {
         const supabase = supabaseAdmin();
         
         // Find master first
-        const { data: master, error: lookupError } = await supabase
-            .from('masters')
-            .select('id, is_active')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .maybeSingle();
+        const { data: master, error: lookupError } = await findMasterForUser(supabase, user, 'id, is_active');
 
         // Verification gate: partners only receive leads after the admin has checked their documents
         let verified = await isPartnerVerified(user);

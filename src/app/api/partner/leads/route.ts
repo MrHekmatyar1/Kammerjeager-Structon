@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { isMasterEligibleForLead } from '@/lib/partnerMatching';
+import { findMasterForUser } from '@/lib/security';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,11 +29,11 @@ export async function GET(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        const { data: master, error: masterError } = await supabase
-            .from('masters')
-            .select('id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .maybeSingle();
+        const { data: master, error: masterError } = await findMasterForUser(
+            supabase,
+            user,
+            'id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active'
+        );
 
         if (masterError) {
             console.error('[partner/leads] Master lookup error:', masterError);
@@ -118,11 +119,7 @@ export async function PATCH(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        const { data: master } = await supabase
-            .from('masters')
-            .select('id')
-            .or(`email.eq.${user.email},user_id.eq.${user.id}`)
-            .single();
+        const { data: master } = await findMasterForUser(supabase, user, 'id');
 
         if (!master) {
             return NextResponse.json({ error: 'Kein Partner-Profil.' }, { status: 403 });

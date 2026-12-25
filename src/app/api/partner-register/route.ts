@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { PARTNER_DOCS_BUCKET, PARTNER_DOC_TYPES } from '@/lib/partnerDocs';
 import { notifyAdminTelegram, escapeTelegramHtml as esc } from '@/lib/telegram';
+import { checkRateLimit, cleanText, getClientIp } from '@/lib/security';
 import { SITE } from '@/lib/site.config';
 
 // Initialize Supabase — add your keys to .env.local:
@@ -14,7 +15,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function POST(req: NextRequest) {
     try {
+        const ip = getClientIp(req);
+        if (!checkRateLimit(`partner-reg:${ip}`, 6, 15 * 60 * 1000)) {
+            return NextResponse.json(
+                { error: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.' },
+                { status: 429 }
+            );
+        }
+
         const body = await req.json();
+
+        if (body?.website || body?.hp_field) {
+            return NextResponse.json({ success: true });
+        }
 
         const {
             typ,          // 'schaedlingsbekaempfer' | 'kooperation'
@@ -28,8 +41,12 @@ export async function POST(req: NextRequest) {
             dokumente_ordner, // storage folder with the uploaded verification documents
         } = body;
 
+        if (typ !== 'schaedlingsbekaempfer' && typ !== 'kooperation') {
+            return NextResponse.json({ error: 'Ungültiger Anfragetyp.' }, { status: 400 });
+        }
+
         // Validation
-        if (!name || !email || !telefon || !typ || !datenschutz) {
+        if (!name || !email || !telefon || !datenschutz) {
             return NextResponse.json(
                 { error: 'Pflichtfelder fehlen.' },
                 { status: 400 }
@@ -37,8 +54,9 @@ export async function POST(req: NextRequest) {
         }
 
         // Email format check
+        const emailClean = cleanText(email, 200).toLowerCase();
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!emailRegex.test(emailClean)) {
             return NextResponse.json(
                 { error: 'Ungültige E-Mail-Adresse.' },
                 { status: 400 }
@@ -73,10 +91,16 @@ export async function POST(req: NextRequest) {
             docsNote = `[Dokumente: ${dokumente_ordner}]`;
         }
 
+        const safeName = cleanText(name, 150);
+        const safeTelefon = cleanText(telefon, 50);
+        const safeFirma = cleanText(firma, 200) || null;
+        const safePlz = cleanText(plz, 200) || null;
+        const safeAnmerkung = cleanText(anmerkung, 2000) || null;
+
         // Combine metadata safely into note text
         const extraNotes = [
             docsNote,
-            anmerkung?.trim() || null
+            safeAnmerkung,
         ].filter(Boolean).join(' ');
 
         // If Supabase is configured — save to DB
@@ -85,11 +109,11 @@ export async function POST(req: NextRequest) {
                 .from('partner_anfragen')
                 .insert([{
                     typ,
-                    name: name.trim(),
-                    email: email.trim().toLowerCase(),
-                    telefon: telefon.trim(),
-                    firma: firma?.trim() || null,
-                    plz: plz?.trim() || null,
+                    name: safeName,
+                    email: emailClean,
+                    telefon: safeTelefon,
+                    firma: safeFirma,
+                    plz: safePlz,
                     anmerkung: extraNotes || null,
                     erstellt_am: new Date().toISOString(),
                     status: 'neu',
@@ -106,11 +130,11 @@ export async function POST(req: NextRequest) {
                 (typ === 'schaedlingsbekaempfer'
                     ? `<b>Neue Partner-Anfrage – Nachweise prüfen</b>\n\n`
                     : `<b>Neue Kooperationsanfrage</b>\n\n`) +
-                `<b>Name:</b> ${esc(name)}\n` +
-                (firma ? `<b>Firma:</b> ${esc(firma)}\n` : '') +
-                `<b>E-Mail:</b> ${esc(email)}\n` +
-                `<b>Telefon:</b> ${esc(telefon)}\n` +
-                (plz ? `<b>PLZ:</b> ${esc(plz)}\n` : '') +
+                `<b>Name:</b> ${esc(safeName)}\n` +
+                (safeFirma ? `<b>Firma:</b> ${esc(safeFirma)}\n` : '') +
+                `<b>E-Mail:</b> ${esc(emailClean)}\n` +
+                `<b>Telefon:</b> ${esc(safeTelefon)}\n` +
+                (safePlz ? `<b>PLZ:</b> ${esc(safePlz)}\n` : '') +
                 (docsNote ? `<b>Nachweise:</b> Gewerbeanmeldung, Sachkundenachweis, Haftpflicht hochgeladen\n` : '') +
                 `\n<a href="${SITE.url}/admin/partner">Jetzt prüfen</a>`
             );

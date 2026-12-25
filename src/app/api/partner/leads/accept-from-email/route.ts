@@ -3,8 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 import { sendClientStatusUpdate, sendCompletionLinkEmail } from '@/lib/email/resend';
 import { getLeadPricing } from '@/lib/pricing';
 import { isB2BLead, isMasterInArea } from '@/lib/partnerMatching';
+import { verifyEmailAcceptToken } from '@/lib/security';
 
-// One-click accept from partner email (First-Come, First-Served with atomic claim)
+// One-click accept from partner email (HMAC-signed token + atomic first-come, first-served claim)
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -15,9 +16,15 @@ export async function GET(req: NextRequest) {
         const { searchParams } = new URL(req.url);
         const leadId = searchParams.get('lead_id');
         const masterId = searchParams.get('master_id');
+        const token = searchParams.get('token');
 
-        if (!leadId || !masterId) {
-            return new NextResponse('Missing parameters', { status: 400 });
+        if (!leadId || !masterId || !token) {
+            return new NextResponse('Ungültiger oder abgelaufener Link.', { status: 403 });
+        }
+
+        // Verify HMAC signature so nobody can forge lead_id/master_id parameters
+        if (!verifyEmailAcceptToken(leadId, masterId, token)) {
+            return new NextResponse('Ungültiger Bestätigungs-Token.', { status: 403 });
         }
 
         const supabase = supabaseAdmin();
@@ -42,7 +49,7 @@ export async function GET(req: NextRequest) {
             return new NextResponse('Auftrag nicht gefunden.', { status: 404 });
         }
 
-        // Schon von einem anderen Partner angenommen oder nicht mehr offen
+        // Already taken by another partner or no longer open
         if (!['neu', 'unassigned'].includes(lead.status) || (lead.master_id !== null && String(lead.master_id) !== String(master.id))) {
             return NextResponse.redirect(new URL('/dashboard?taken=true', req.url));
         }
@@ -63,7 +70,7 @@ export async function GET(req: NextRequest) {
             return NextResponse.redirect(new URL('/dashboard/billing?error=insufficient_funds', req.url));
         }
 
-        // Atomares Claim: nur der erste Klick gewinnt
+        // Atomic claim: only the first click wins
         let claimQuery = supabase
             .from('leads')
             .update({
