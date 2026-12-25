@@ -119,7 +119,7 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
                                         {r.erstellt_am && <span>{new Date(r.erstellt_am).toLocaleDateString('de-DE')}</span>}
                                     </div>
                                     {r.anmerkung && (
-                                        <p className="mt-3 text-sm text-slate-400 whitespace-pre-wrap m-0">{r.anmerkung}</p>
+                                        <p className="mt-3 text-sm whitespace-pre-wrap m-0" style={{ color: '#cbd5e1' }}>{r.anmerkung}</p>
                                     )}
                                 </div>
 

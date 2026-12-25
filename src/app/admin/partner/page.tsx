@@ -20,7 +20,7 @@ export default async function AdminPartnerPage() {
             <header className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
                 <div>
                     <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Partner-Prüfung</h1>
-                    <p className="text-sm text-slate-500 mt-1 mb-0">
+                    <p className="text-sm mt-1 mb-0" style={{ color: '#cbd5e1' }}>
                         Gewerbeanmeldung, Sachkundenachweis und Haftpflicht prüfen, bevor ein Partner Aufträge erhält.
                     </p>
                 </div>
