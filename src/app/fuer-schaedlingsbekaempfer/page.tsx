@@ -15,9 +15,10 @@ type PartnerTyp = '' | 'schaedlingsbekaempfer' | 'kooperation';
 
 interface FormData {
     typ: PartnerTyp; name: string; email: string; telefon: string;
-    firma: string; plz: string; anmerkung: string; datenschutz: boolean;
+    firma: string; plz: string; whatsapp: string; telegram: string;
+    anmerkung: string; datenschutz: boolean;
 }
-const INITIAL: FormData = { typ: '', name: '', email: '', telefon: '', firma: '', plz: '', anmerkung: '', datenschutz: false };
+const INITIAL: FormData = { typ: '', name: '', email: '', telefon: '', firma: '', plz: '', whatsapp: '', telegram: '', anmerkung: '', datenschutz: false };
 
 const inp: React.CSSProperties = { width: '100%', padding: '10px 14px', border: '1px solid #d1d5db', fontSize: '14px', color: '#374151', background: '#fff', outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', borderRadius: '0' };
 const lbl: React.CSSProperties = { display: 'block', fontSize: '13px', fontWeight: 500, color: '#374151', marginBottom: '6px' };
@@ -453,16 +454,28 @@ function PartnerForm() {
                 </div>
 
                 {form.typ === 'schaedlingsbekaempfer' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div>
-                            <label style={lbl}>Firma / Unternehmensname</label>
-                            <input value={form.firma} onChange={set('firma')} style={inp} placeholder="Muster GmbH" />
+                    <>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                            <div>
+                                <label style={lbl}>Firma / Unternehmensname</label>
+                                <input value={form.firma} onChange={set('firma')} style={inp} placeholder="Muster GmbH" />
+                            </div>
+                            <div>
+                                <label style={lbl}>Einsatzgebiet / PLZ</label>
+                                <input value={form.plz} onChange={set('plz')} style={inp} placeholder="10115, 12205 …" />
+                            </div>
                         </div>
-                        <div>
-                            <label style={lbl}>Einsatzgebiet / PLZ</label>
-                            <input value={form.plz} onChange={set('plz')} style={inp} placeholder="10115, 12205 …" />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                            <div>
+                                <label style={lbl}>WhatsApp-Nummer (optional)</label>
+                                <input type="tel" value={form.whatsapp} onChange={set('whatsapp')} style={inp} placeholder="+49 170 …" />
+                            </div>
+                            <div>
+                                <label style={lbl}>Telegram Chat-ID (optional)</label>
+                                <input value={form.telegram} onChange={set('telegram')} style={inp} placeholder="z.B. 123456789" />
+                            </div>
                         </div>
-                    </div>
+                    </>
                 )}
 
                 <div>

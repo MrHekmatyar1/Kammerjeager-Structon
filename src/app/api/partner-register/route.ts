@@ -36,6 +36,8 @@ export async function POST(req: NextRequest) {
             telefon,
             firma,
             plz,
+            whatsapp,
+            telegram,
             anmerkung,
             datenschutz,  // boolean
             dokumente_ordner, // storage folder with the uploaded verification documents
@@ -95,11 +97,15 @@ export async function POST(req: NextRequest) {
         const safeTelefon = cleanText(telefon, 50);
         const safeFirma = cleanText(firma, 200) || null;
         const safePlz = cleanText(plz, 200) || null;
+        const safeWhatsapp = cleanText(whatsapp, 50).replace(/[\[\]]/g, '') || null;
+        const safeTelegram = cleanText(telegram, 60).replace(/[\[\]]/g, '') || null;
         const safeAnmerkung = cleanText(anmerkung, 2000) || null;
 
-        // Combine metadata safely into note text
+        // Combine metadata safely into note text (no extra DB columns required)
         const extraNotes = [
             docsNote,
+            safeTelegram ? `[Telegram: ${safeTelegram}]` : null,
+            safeWhatsapp ? `[WhatsApp: ${safeWhatsapp}]` : null,
             safeAnmerkung,
         ].filter(Boolean).join(' ');
 
@@ -134,6 +140,8 @@ export async function POST(req: NextRequest) {
                 (safeFirma ? `<b>Firma:</b> ${esc(safeFirma)}\n` : '') +
                 `<b>E-Mail:</b> ${esc(emailClean)}\n` +
                 `<b>Telefon:</b> ${esc(safeTelefon)}\n` +
+                (safeWhatsapp ? `<b>WhatsApp:</b> ${esc(safeWhatsapp)}\n` : '') +
+                (safeTelegram ? `<b>Telegram:</b> ${esc(safeTelegram)}\n` : '') +
                 (safePlz ? `<b>PLZ:</b> ${esc(safePlz)}\n` : '') +
                 (docsNote ? `<b>Nachweise:</b> Gewerbeanmeldung, Sachkundenachweis, Haftpflicht hochgeladen\n` : '') +
                 `\n<a href="${SITE.url}/admin/partner">Jetzt prüfen</a>`

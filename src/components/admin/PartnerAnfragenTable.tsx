@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { approvePartnerAnfrage, rejectPartnerAnfrage } from '@/app/admin/actions';
-import { CheckCircle, XCircle, FileText, ExternalLink, ShieldCheck, Clock, Mail, Phone, MapPin } from 'lucide-react';
+import { CheckCircle, XCircle, FileText, ExternalLink, ShieldCheck, Clock, Mail, Phone, MapPin, MessageCircle, Send } from 'lucide-react';
+import type { DeliveryReport } from '@/lib/partnerNotifications';
 
 type Filter = 'neu' | 'geprueft' | 'abgelehnt' | 'alle';
 
@@ -13,10 +14,27 @@ const FILTERS: { id: Filter; label: string }[] = [
     { id: 'alle', label: 'Alle' },
 ];
 
+function formatDeliverySummary(d: DeliveryReport): string[] {
+    const parts: string[] = [];
+    if (d.email === 'sent') parts.push('E-Mail gesendet');
+    else if (d.email === 'fallback') parts.push('E-Mail (Resend nicht konfiguriert)');
+    else if (d.email === 'failed') parts.push('E-Mail fehlgeschlagen');
+
+    if (d.telegram === 'sent') parts.push('Telegram gesendet');
+    else if (d.telegram === 'failed') parts.push('Telegram fehlgeschlagen');
+
+    if (d.whatsapp === 'sent') parts.push('WhatsApp gesendet');
+    else if (d.whatsapp === 'not_configured') parts.push('WhatsApp bereit (Manuell-Link)');
+    else if (d.whatsapp === 'failed') parts.push('WhatsApp fehlgeschlagen');
+
+    return parts;
+}
+
 export default function PartnerAnfragenTable({ initialRows }: { initialRows: any[] }) {
     const [rows, setRows] = useState(initialRows);
     const [filter, setFilter] = useState<Filter>('neu');
     const [busyId, setBusyId] = useState<string | number | null>(null);
+    const [lastDelivery, setLastDelivery] = useState<{ label: string; report: DeliveryReport } | null>(null);
 
     const visible = rows.filter(r => filter === 'alle' || (r.status || 'neu') === filter);
     const count = (f: Filter) => rows.filter(r => f === 'alle' || (r.status || 'neu') === f).length;
@@ -25,11 +43,14 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
         setRows(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
 
     const handleApprove = async (r: any) => {
-        if (!confirm(`Alle drei Nachweise von ${r.firma || r.name} geprüft? Der Partner wird freigeschaltet und kann Aufträge erhalten.`)) return;
+        if (!confirm(`Alle drei Nachweise von ${r.firma || r.name} geprüft? Der Partner wird freigeschaltet und auf allen angegebenen Kanälen benachrichtigt.`)) return;
         setBusyId(r.id);
         try {
-            await approvePartnerAnfrage(r.id);
+            const res = await approvePartnerAnfrage(r.id);
             setStatus(r.id, 'geprueft');
+            if (res?.delivery) {
+                setLastDelivery({ label: `${r.firma || r.name} freigeschaltet`, report: res.delivery });
+            }
         } catch {
             alert('Fehler beim Freischalten.');
         } finally {
@@ -38,11 +59,15 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
     };
 
     const handleReject = async (r: any) => {
-        if (!confirm(`Anfrage von ${r.firma || r.name} ablehnen? Ein vorhandenes Partner-Profil wird deaktiviert.`)) return;
+        const reason = prompt(`Optionaler Hinweis / Grund für die Ablehnung von ${r.firma || r.name} (leer lassen für Standardtext):`, '');
+        if (reason === null) return;
         setBusyId(r.id);
         try {
-            await rejectPartnerAnfrage(r.id);
+            const res = await rejectPartnerAnfrage(r.id, reason || undefined);
             setStatus(r.id, 'abgelehnt');
+            if (res?.delivery) {
+                setLastDelivery({ label: `${r.firma || r.name} abgelehnt`, report: res.delivery });
+            }
         } catch {
             alert('Fehler beim Ablehnen.');
         } finally {
@@ -52,6 +77,36 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
 
     return (
         <div>
+            {/* Delivery feedback bar after approve/reject */}
+            {lastDelivery && (
+                <div className="mb-6 bg-[#161616] border border-[#2a2a2a] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-sm text-slate-200">
+                        <strong className="text-white">{lastDelivery.label}:</strong>{' '}
+                        <span className="text-slate-400">
+                            {formatDeliverySummary(lastDelivery.report).join(' · ') || 'Keine Benachrichtigungskanäle hinterlegt'}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        {lastDelivery.report.waLink && lastDelivery.report.whatsapp !== 'sent' && (
+                            <a
+                                href={lastDelivery.report.waLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 hover:bg-green-700 text-white no-underline transition-colors"
+                            >
+                                <MessageCircle size={14} /> Per WhatsApp senden
+                            </a>
+                        )}
+                        <button
+                            onClick={() => setLastDelivery(null)}
+                            className="bg-transparent border-none text-slate-400 hover:text-white cursor-pointer text-base leading-none p-1"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Filter tabs */}
             <div className="flex flex-wrap gap-2 mb-6">
                 {FILTERS.map(f => (
@@ -115,6 +170,8 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
                                     <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
                                         <span className="inline-flex items-center gap-1"><Mail size={13} /> {r.email}</span>
                                         <span className="inline-flex items-center gap-1"><Phone size={13} /> {r.telefon}</span>
+                                        {r.whatsapp && <span className="inline-flex items-center gap-1 text-green-400"><MessageCircle size={13} /> WA: {r.whatsapp}</span>}
+                                        {r.telegram && <span className="inline-flex items-center gap-1 text-blue-400"><Send size={13} /> TG: {r.telegram}</span>}
                                         {r.plz && <span className="inline-flex items-center gap-1"><MapPin size={13} /> {r.plz}</span>}
                                         {r.erstellt_am && <span>{new Date(r.erstellt_am).toLocaleDateString('de-DE')}</span>}
                                     </div>
@@ -195,4 +252,3 @@ export default function PartnerAnfragenTable({ initialRows }: { initialRows: any
         </div>
     );
 }
-

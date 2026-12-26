@@ -428,3 +428,115 @@ export async function sendTerminUpdateEmail(partnerEmail: string, partnerName: s
         return { success: false, error: err };
     }
 }
+
+
+// ─── Email партнёру: документы одобрены, аккаунт активирован ──────────────
+export async function sendPartnerApprovalEmail(partnerEmail: string, partnerName: string) {
+    const subject = 'Ihr Partnerkonto wurde freigeschaltet – Kammerjäger Structon';
+
+    const html = `
+        <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+            <div style="background: #0f172a; padding: 28px 32px; text-align: center;">
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px;">Kammerjäger Structon</div>
+                <div style="font-size: 22px; font-weight: 900; color: #ffffff;">Partnerkonto freigeschaltet</div>
+            </div>
+            <div style="padding: 32px;">
+                <p style="font-size: 16px; color: #1e293b; margin: 0 0 20px; line-height: 1.6;">
+                    Hallo <strong>${esc(partnerName || 'Partner')}</strong>,<br>
+                    wir haben Ihre eingereichten Nachweise (Gewerbeanmeldung, Sachkundenachweis und Betriebshaftpflichtversicherung) erfolgreich geprüft und Ihr Partnerkonto freigeschaltet.
+                </p>
+                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 18px 20px; margin-bottom: 24px;">
+                    <div style="font-weight: 700; color: #166534; margin-bottom: 6px;">So starten Sie jetzt</div>
+                    <p style="color: #15803d; font-size: 14px; margin: 0; line-height: 1.65;">
+                        Melden Sie sich mit dieser E-Mail-Adresse (<strong>${esc(partnerEmail)}</strong>) im Partner-Portal an, prüfen Sie Ihr Einsatzgebiet (PLZ) und nehmen Sie passende Aufträge in Ihrer Region an.
+                    </p>
+                </div>
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <a href="${SITE.url}/dashboard" style="display: inline-block; background: #C8102E; color: #ffffff; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-weight: 700; font-size: 15px;">
+                        Zum Partner-Portal
+                    </a>
+                </div>
+                <p style="font-size: 13px; color: #64748b; text-align: center; margin: 0;">
+                    Bei Fragen erreichen Sie uns jederzeit unter <a href="mailto:${SITE.emailContact}" style="color: #C8102E; text-decoration: none;">${SITE.emailContact}</a>.
+                </p>
+            </div>
+            <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 32px; text-align: center;">
+                <p style="font-size: 12px; color: #94a3b8; margin: 0;">kammerjaeger-structon.de · Automatische Benachrichtigung</p>
+            </div>
+        </div>
+    `;
+
+    if (!resend) {
+        console.log('--- [EMAIL FALLBACK] PARTNER APPROVAL ---', partnerEmail);
+        return { success: true, fallback: true };
+    }
+
+    try {
+        const { data, error } = await resend.emails.send({
+            from: FROM_EMAIL,
+            to: partnerEmail,
+            subject,
+            html,
+        });
+        if (error) { console.error('[Resend PartnerApproval] Error:', error); return { success: false, error }; }
+        return { success: true, data };
+    } catch (err) {
+        console.error('[Resend PartnerApproval] Exception:', err);
+        return { success: false, error: err };
+    }
+}
+
+// ─── Email партнёру: заявка отклонена или доступ приостановлен ────────────
+export async function sendPartnerRejectionEmail(partnerEmail: string, partnerName: string, reason?: string) {
+    const subject = 'Rückmeldung zu Ihrer Partner-Bewerbung – Kammerjäger Structon';
+    const cleanReason = reason?.trim();
+
+    const html = `
+        <div style="font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+            <div style="background: #0f172a; padding: 28px 32px; text-align: center;">
+                <div style="font-size: 13px; color: #94a3b8; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px;">Kammerjäger Structon</div>
+                <div style="font-size: 22px; font-weight: 900; color: #ffffff;">Status Ihrer Partner-Bewerbung</div>
+            </div>
+            <div style="padding: 32px;">
+                <p style="font-size: 16px; color: #1e293b; margin: 0 0 20px; line-height: 1.6;">
+                    Hallo <strong>${esc(partnerName || 'Partner')}</strong>,<br>
+                    vielen Dank für Ihr Interesse an einer Partnerschaft mit Kammerjäger Structon. Nach Prüfung Ihrer Unterlagen können wir Ihr Partnerkonto derzeit leider nicht freischalten.
+                </p>
+                ${cleanReason ? `
+                <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px 18px; margin-bottom: 20px;">
+                    <div style="font-weight: 700; color: #991b1b; font-size: 13px; margin-bottom: 4px;">Hinweis zur Prüfung</div>
+                    <p style="color: #7f1d1d; font-size: 14px; margin: 0; line-height: 1.6;">${esc(cleanReason)}</p>
+                </div>` : ''}
+                <p style="font-size: 14px; color: #475569; line-height: 1.65; margin: 0 0 20px;">
+                    Falls Unterlagen unvollständig oder nicht lesbar waren, können Sie uns aktualisierte Nachweise jederzeit per E-Mail an <a href="mailto:${SITE.emailContact}" style="color: #C8102E; text-decoration: none;">${SITE.emailContact}</a> senden oder sich erneut bewerben.
+                </p>
+                <p style="font-size: 14px; color: #475569; margin: 0;">
+                    Mit freundlichen Grüßen,<br>
+                    <strong>Ihr Kammerjäger Structon Team</strong>
+                </p>
+            </div>
+            <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 32px; text-align: center;">
+                <p style="font-size: 12px; color: #94a3b8; margin: 0;">kammerjaeger-structon.de · Automatische Benachrichtigung</p>
+            </div>
+        </div>
+    `;
+
+    if (!resend) {
+        console.log('--- [EMAIL FALLBACK] PARTNER REJECTION ---', partnerEmail);
+        return { success: true, fallback: true };
+    }
+
+    try {
+        const { data, error } = await resend.emails.send({
+            from: FROM_EMAIL,
+            to: partnerEmail,
+            subject,
+            html,
+        });
+        if (error) { console.error('[Resend PartnerRejection] Error:', error); return { success: false, error }; }
+        return { success: true, data };
+    } catch (err) {
+        console.error('[Resend PartnerRejection] Exception:', err);
+        return { success: false, error: err };
+    }
+}

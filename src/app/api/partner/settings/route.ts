@@ -35,7 +35,11 @@ export async function GET(req: NextRequest) {
             verified = true;
         }
 
-        return NextResponse.json({ master: master || {}, verified });
+        return NextResponse.json({
+            master: master || {},
+            verified,
+            whatsapp: user.user_metadata?.whatsapp || '',
+        });
     } catch (err) {
         console.error('[partner/settings GET] Error:', err);
         return NextResponse.json({ error: 'Server-Fehler.' }, { status: 500 });
@@ -53,7 +57,7 @@ export async function POST(req: NextRequest) {
         const body = await req.json();
         const { 
             firma, name, telefon, service_plz, billing_model,
-            is_active, telegram_chat_id, pests_handled 
+            is_active, telegram_chat_id, whatsapp, pests_handled 
         } = body;
 
         const supabase = supabaseAdmin();
@@ -66,6 +70,15 @@ export async function POST(req: NextRequest) {
         if (master && !verified && master.is_active === true) {
             await flagUserVerified(user.id, true); // grandfather already-active masters
             verified = true;
+        }
+
+        // Persist optional WhatsApp number in user_metadata (no extra DB column required)
+        if (whatsapp !== undefined) {
+            const cleanWa = typeof whatsapp === 'string' ? whatsapp.trim().slice(0, 50) : '';
+            const existingMeta = user.user_metadata || {};
+            await supabase.auth.admin.updateUserById(user.id, {
+                user_metadata: { ...existingMeta, whatsapp: cleanWa },
+            });
         }
 
         // Convert UI fields to DB columns

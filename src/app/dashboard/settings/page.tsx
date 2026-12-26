@@ -20,6 +20,7 @@ export default function SettingsPage() {
         billing_model: 'commission',
         is_active: true,
         telegram_chat_id: '',
+        whatsapp: '',
         pests_handled: [] as string[],
     });
 
@@ -39,6 +40,7 @@ export default function SettingsPage() {
                         billing_model: data.master.billing_model || 'commission',
                         is_active: data.verified !== false && data.master.is_active !== false, // inactive until verified
                         telegram_chat_id: data.master.telegram_chat_id || '',
+                        whatsapp: data.whatsapp || '',
                         pests_handled: Array.isArray(data.master.pests_handled) ? data.master.pests_handled : [],
                     });
                 }
@@ -250,18 +252,17 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                {/* 4. Benachrichtigungen (Telegram) */}
+                {/* 4. Benachrichtigungen (Telegram & WhatsApp) */}
                 <div className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[12px] overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
                     <div className="bg-slate-50 dark:bg-[#161616] px-[24px] py-[16px] border-b border-slate-300 dark:border-[#2a2a2a]">
-                        <h2 className="text-[16px] font-bold text-slate-900 dark-header-text m-0">Benachrichtigungen (Telegram)</h2>
+                        <h2 className="text-[16px] font-bold text-slate-900 dark-header-text m-0">Benachrichtigungen (Telegram &amp; WhatsApp)</h2>
                     </div>
-                    <div className="p-[24px]">
-                        <p className="text-[13px] text-slate-500 dark-subtext mb-[16px]">
-                            Um sofort über neue Aufträge informiert zu werden, verbinden Sie Ihren Account mit Telegram.
-                            Geben Sie hier Ihre Telegram Chat-ID ein.
-                        </p>
+                    <div className="p-[24px] grid gap-[20px]">
+                        <div className="text-[13px] text-slate-500 dark-subtext leading-[1.55]">
+                            Hinterlegen Sie optional Telegram und/oder WhatsApp, um schneller über neue Aufträge und Konto-Updates informiert zu werden. Wichtige Statusmeldungen (z. B. Freischaltung) senden wir immer an alle angegebenen Kanäle inklusive E-Mail.
+                        </div>
                         <div className="grid gap-[8px]">
-                            <label className="text-[13px] font-semibold text-slate-600 dark-header-text">Telegram Chat-ID</label>
+                            <label className="text-[13px] font-semibold text-slate-600 dark-header-text">Telegram Chat-ID (optional)</label>
                             <input
                                 type="text"
                                 value={form.telegram_chat_id}
@@ -269,9 +270,19 @@ export default function SettingsPage() {
                                 placeholder="z.B. 123456789"
                                 className="w-full px-[14px] py-[10px] rounded-[8px] border border-slate-400 dark:border-[#2a2a2a] text-[14px] outline-none bg-white dark:bg-[#161616] text-slate-900 dark-header-text focus:border-slate-500"
                             />
-                            <div className="text-[12px] text-slate-400 dark-subtext mt-[4px]">
-                                Tipp: Senden Sie eine Nachricht an den Bot <strong className="text-slate-900 dark-header-text">@userinfobot</strong> in Telegram, um Ihre ID herauszufinden.
+                            <div className="text-[12px] text-slate-400 dark-subtext mt-[2px]">
+                                Tipp: Schreiben Sie zuerst unserem Bot <strong className="text-slate-900 dark-header-text">@Kammerjager_structon_bot</strong> und ermitteln Sie Ihre ID über <strong className="text-slate-900 dark-header-text">@userinfobot</strong>.
                             </div>
+                        </div>
+                        <div className="grid gap-[8px]">
+                            <label className="text-[13px] font-semibold text-slate-600 dark-header-text">WhatsApp-Nummer (optional)</label>
+                            <input
+                                type="tel"
+                                value={form.whatsapp}
+                                onChange={e => setForm({ ...form, whatsapp: e.target.value })}
+                                placeholder="z.B. +49 170 1234567"
+                                className="w-full px-[14px] py-[10px] rounded-[8px] border border-slate-400 dark:border-[#2a2a2a] text-[14px] outline-none bg-white dark:bg-[#161616] text-slate-900 dark-header-text focus:border-slate-500"
+                            />
                         </div>
                     </div>
                 </div>
