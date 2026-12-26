@@ -49,6 +49,7 @@ const UPDATABLE_STATUSES = ['angenommen', 'kontaktiert', 'termin_vereinbart', 'i
 const ALL_STATUSES = ['angenommen', 'kontaktiert', 'termin_vereinbart', 'in_arbeit', 'abgeschlossen', 'storniert'];
 
 import { getLeadPricing } from '@/lib/pricing';
+import NoticeModal from '@/components/ui/NoticeModal';
 
 export default function DashboardOrders() {
     const [orders, setOrders] = useState<Lead[]>([]);
@@ -60,6 +61,12 @@ export default function DashboardOrders() {
     const [invoiceInput, setInvoiceInput] = useState<Record<number, string>>({});
     const [actionLoading, setActionLoading] = useState<number | null>(null);
     const [confirmModalData, setConfirmModalData] = useState<{ leadId: number; amount: string; isFixed: boolean; pricing: any } | null>(null);
+    const [noticeModal, setNoticeModal] = useState<{ title: string; message: string } | null>(null);
+
+    const openNoticeModal = useCallback((message: string, title = 'Hinweis') => {
+        setConfirmModalData(null);
+        setNoticeModal({ title, message });
+    }, []);
 
     const loadOrders = useCallback(async () => {
         try {
@@ -94,10 +101,10 @@ export default function DashboardOrders() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ leadId, status: newStatus }),
             });
-            if (!res.ok) { alert('Fehler beim Aktualisieren.'); return; }
+            if (!res.ok) { openNoticeModal('Fehler beim Aktualisieren.'); return; }
             setOrders(prev => prev.map(o => o.id === leadId ? { ...o, status: newStatus } : o));
         } catch {
-            alert('Netzwerkfehler.');
+            openNoticeModal('Netzwerkfehler. Bitte versuchen Sie es erneut.');
         } finally {
             setActionLoading(null);
         }
@@ -111,7 +118,7 @@ export default function DashboardOrders() {
         if (pricing.type === 'percentage') {
             amount = invoiceInput[leadId] || '0';
             if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-                alert('Bitte geben Sie einen gültigen Rechnungsbetrag ein.');
+                openNoticeModal('Bitte geben Sie einen gültigen Rechnungsbetrag ein.');
                 return;
             }
         }
@@ -130,7 +137,7 @@ export default function DashboardOrders() {
                 body: JSON.stringify({ leadId, invoiceAmount: Number(amount) }),
             });
             const data = await res.json();
-            if (!res.ok) { alert(data.error || 'Fehler beim Abschließen.'); return; }
+            if (!res.ok) { openNoticeModal(data.error || 'Fehler beim Abschließen.'); return; }
 
             setOrders(prev => prev.map(o => o.id === leadId
                 ? { ...o, status: 'abgeschlossen', invoice_amount: Number(amount), commission_amount: data.commissionAmount }
@@ -140,17 +147,19 @@ export default function DashboardOrders() {
             setInvoiceInput(prev => { const n = { ...prev }; delete n[leadId]; return n; });
 
             if (data.cardChargeFailed) {
-                alert(
-                    `Auftrag abgeschlossen. Hinweis: ${data.cardChargeError || 'Die automatische Kartenabbuchung ist fehlgeschlagen.'} Die Provision wurde über Ihr Guthabenkonto verbucht.`
+                openNoticeModal(
+                    `Auftrag abgeschlossen. ${data.cardChargeError || 'Die automatische Kartenabbuchung ist fehlgeschlagen.'} Die Provision wurde über Ihr Guthabenkonto verbucht.`,
+                    'Auftrag abgeschlossen'
                 );
             } else if (data.payment?.cardCharged > 0) {
                 const chargedStr = `${Number(data.payment.cardCharged).toFixed(2).replace('.', ',')} €`;
-                alert(
-                    `Auftrag abgeschlossen! ${chargedStr} Provision wurden automatisch über Ihre hinterlegte Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                openNoticeModal(
+                    `${chargedStr} Provision wurden automatisch über Ihre hinterlegte Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`,
+                    'Auftrag abgeschlossen'
                 );
             }
         } catch {
-            alert('Netzwerkfehler.');
+            openNoticeModal('Netzwerkfehler. Bitte versuchen Sie es erneut.');
         } finally {
             setActionLoading(null);
             setConfirmModalData(null);
@@ -476,6 +485,13 @@ export default function DashboardOrders() {
                     </div>
                 </div>
             )}
+
+            <NoticeModal
+                open={Boolean(noticeModal)}
+                title={noticeModal?.title}
+                message={noticeModal?.message || ''}
+                onClose={() => setNoticeModal(null)}
+            />
         </div>
     );
 }

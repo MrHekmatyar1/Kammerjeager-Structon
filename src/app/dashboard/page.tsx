@@ -9,6 +9,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { getLeadPricing } from '@/lib/pricing';
+import NoticeModal from '@/components/ui/NoticeModal';
 
 interface PublicCardInfo {
     connected: boolean;
@@ -74,6 +75,14 @@ export default function DashboardMarketplace() {
     const [rejectReason, setRejectReason] = useState('');
     const [showRejectModal, setShowRejectModal] = useState(false);
     const [agreed, setAgreed] = useState(false);
+    const [noticeModal, setNoticeModal] = useState<{ title: string; message: string } | null>(null);
+
+    const openNoticeModal = useCallback((message: string, title = 'Hinweis') => {
+        setSelectedLead(null);
+        setShowRejectModal(false);
+        setAgreed(false);
+        setNoticeModal({ title, message });
+    }, []);
 
     const loadLeads = useCallback(async () => {
         try {
@@ -122,7 +131,7 @@ export default function DashboardMarketplace() {
 
     // Синхронизируем data-modal-open на body чтобы layout мог скрывать стрелку, и блокируем фоновый скролл
     useEffect(() => {
-        if (selectedLead) {
+        if (selectedLead || noticeModal) {
             document.body.setAttribute('data-modal-open', '1');
             document.body.style.overflow = 'hidden';
         } else {
@@ -133,7 +142,7 @@ export default function DashboardMarketplace() {
             document.body.removeAttribute('data-modal-open');
             document.body.style.overflow = '';
         };
-    }, [selectedLead]);
+    }, [selectedLead, noticeModal]);
 
     const handleAccept = async () => {
         if (!selectedLead || !agreed) return;
@@ -148,39 +157,47 @@ export default function DashboardMarketplace() {
             if (!res.ok) {
                 if (res.status === 409) {
                     setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
-                    setSelectedLead(null);
-                    setAgreed(false);
-                    setNotice(data.error || 'Dieser Auftrag wurde bereits von einem anderen Partner angenommen.');
+                    openNoticeModal(
+                        data.error || 'Dieser Auftrag wurde bereits von einem anderen Partner angenommen.',
+                        'Auftrag vergeben'
+                    );
                     return;
                 }
-                alert(data.error || 'Fehler beim Annehmen.');
+                openNoticeModal(
+                    data.error || 'Fehler beim Annehmen.',
+                    res.status === 402 ? 'Zahlungshinweis' : 'Hinweis'
+                );
                 return;
             }
 
             // Убираем из списка
             setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
-            setSelectedLead(null);
-            setAgreed(false);
             if (data.payment?.creditsDeducted > 0) {
                 setCredits(prev => Math.round((prev - data.payment.creditsDeducted) * 100) / 100);
             }
             if (data.payment?.cardCharged > 0 && data.payment?.creditsDeducted > 0) {
-                alert(
-                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.creditsDeducted)} Guthaben + ${formatEur(data.payment.cardCharged)} automatisch per Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                openNoticeModal(
+                    `${formatEur(data.payment.creditsDeducted)} Guthaben + ${formatEur(data.payment.cardCharged)} wurden automatisch per Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht. Sie finden den Auftrag unter „Meine Aufträge“.`,
+                    'Auftrag angenommen'
                 );
             } else if (data.payment?.cardCharged > 0) {
-                alert(
-                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.cardCharged)} wurden automatisch von Ihrer hinterlegten Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                openNoticeModal(
+                    `${formatEur(data.payment.cardCharged)} wurden automatisch von Ihrer hinterlegten Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht. Sie finden den Auftrag unter „Meine Aufträge“.`,
+                    'Auftrag angenommen'
                 );
             } else if (data.payment?.creditsDeducted > 0) {
-                alert(
-                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.creditsDeducted)} wurden von Ihrem Guthaben abgebucht.`
+                openNoticeModal(
+                    `${formatEur(data.payment.creditsDeducted)} wurden von Ihrem Guthaben abgebucht. Sie finden den Auftrag unter „Meine Aufträge“.`,
+                    'Auftrag angenommen'
                 );
             } else {
-                alert('Auftrag erfolgreich angenommen! Sie finden ihn unter "Meine Aufträge".');
+                openNoticeModal(
+                    'Sie finden den Auftrag ab sofort unter „Meine Aufträge“.',
+                    'Auftrag angenommen'
+                );
             }
         } catch {
-            alert('Netzwerkfehler. Bitte versuchen Sie es erneut.');
+            openNoticeModal('Netzwerkfehler. Bitte versuchen Sie es erneut.');
         } finally {
             setActionLoading(false);
         }
@@ -196,14 +213,17 @@ export default function DashboardMarketplace() {
                 body: JSON.stringify({ leadId: selectedLead.id, reason: rejectReason }),
             });
             const data = await res.json();
-            if (!res.ok) { alert(data.error || 'Fehler beim Ablehnen.'); return; }
+            if (!res.ok) {
+                openNoticeModal(data.error || 'Fehler beim Ablehnen.');
+                return;
+            }
 
             setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
             setSelectedLead(null);
             setShowRejectModal(false);
             setRejectReason('');
         } catch {
-            alert('Netzwerkfehler.');
+            openNoticeModal('Netzwerkfehler. Bitte versuchen Sie es erneut.');
         } finally {
             setActionLoading(false);
         }
@@ -495,6 +515,12 @@ export default function DashboardMarketplace() {
                     </div>
                 </div>
             )}
+            <NoticeModal
+                open={Boolean(noticeModal)}
+                title={noticeModal?.title}
+                message={noticeModal?.message || ''}
+                onClose={() => setNoticeModal(null)}
+            />
         </div>
     );
 }

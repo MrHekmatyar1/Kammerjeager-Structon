@@ -144,7 +144,7 @@ export default function KundenTable({ initialKunden }: { initialKunden: any[] })
                                                         <div>
                                                             <label className="block text-xs font-medium text-slate-300 mb-1">Passwort (optional)</label>
                                                             <input type="password" placeholder="Neues Passwort..." value={editForm.password || ''} onChange={e => setEditForm({...editForm, password: e.target.value})} className="w-full bg-[#161616] border border-[#2a2a2a] text-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 focus:outline-none" />
-                                                            <p className="text-[10px] text-slate-500 mt-1">Nur ausfüllen, um das Passwort zu ändern.</p>
+                                                            <div className="text-[10px] mt-1" style={{ color: '#94a3b8' }}>Nur ausfüllen, um das Passwort zu ändern.</div>
                                                         </div>
                                                     </div>
                                                     <div className="space-y-4">
@@ -188,9 +188,9 @@ export default function KundenTable({ initialKunden }: { initialKunden: any[] })
                             </button>
                         </div>
                         <div className="p-6">
-                            <p className="text-[15px] font-medium text-white mb-6 text-center">
+                            <div className="text-[15px] font-medium mb-6 text-center" style={{ color: '#ffffff' }}>
                                 Möchten Sie diesen Kunden wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-                            </p>
+                            </div>
                             <div className="flex justify-center gap-3">
                                 <button 
                                     onClick={() => setDeletingId(null)}

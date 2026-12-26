@@ -53,6 +53,7 @@ export default function DashboardBilling() {
     const [billingModel, setBillingModel] = useState<string>('commission');
     const [customAmount, setCustomAmount] = useState<number | ''>('');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
     const [card, setCard] = useState<PublicCardInfo>({
         connected: false,
         autoCharge: false,
@@ -226,12 +227,8 @@ export default function DashboardBilling() {
     };
 
     const handleRemoveCard = async () => {
-        const confirmed = window.confirm(
-            'Möchten Sie die hinterlegte Karte wirklich entfernen? Die automatische Abbuchung wird dadurch deaktiviert.'
-        );
-        if (!confirmed) return;
-
         try {
+            setConfirmRemoveOpen(false);
             setCardActionLoading(true);
             setError('');
             const res = await fetch('/api/stripe/card', { method: 'DELETE' });
@@ -381,7 +378,7 @@ export default function DashboardBilling() {
                             <button
                                 type="button"
                                 disabled={cardActionLoading}
-                                onClick={handleRemoveCard}
+                                onClick={() => setConfirmRemoveOpen(true)}
                                 className="bg-white dark:bg-[#161616] text-slate-500 dark-subtext border border-slate-200 dark:border-[#2a2a2a] hover:text-red-600 hover:border-red-300 dark:hover:text-red-400 px-[14px] py-[9px] rounded-[8px] text-[13px] font-semibold cursor-pointer flex items-center gap-[7px] transition-colors disabled:opacity-50"
                             >
                                 <Trash2 className="w-4 h-4" />
@@ -549,6 +546,54 @@ export default function DashboardBilling() {
                         </div>
                     </div>
                 </>
+            )}
+
+            {confirmRemoveOpen && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={() => setConfirmRemoveOpen(false)}
+                    className="fixed top-[68px] inset-x-0 bottom-0 h-[calc(100dvh-68px)] bg-slate-900/35 dark:bg-black/55 flex items-center justify-center z-[1100] px-[16px] py-[16px] box-border backdrop-blur-sm"
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        className="relative w-full max-w-[390px] bg-slate-100 dark:bg-[#1a1a1a] border border-slate-300 dark:border-[#2e2e2e] rounded-[14px] shadow-[0_24px_60px_rgba(0,0,0,0.22)] px-[22px] py-[20px]"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setConfirmRemoveOpen(false)}
+                            aria-label="Schließen"
+                            className="absolute top-[12px] right-[12px] w-[28px] h-[28px] rounded-full bg-transparent border-none text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer flex items-center justify-center transition-colors p-0"
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                                <path d="M18 6 6 18M6 6l12 12" />
+                            </svg>
+                        </button>
+                        <div className="font-heading font-black uppercase text-slate-900 dark-header-text tracking-tight pr-[28px]" style={{ fontSize: '19px', lineHeight: 1.15, marginBottom: '8px' }}>
+                            Karte entfernen
+                        </div>
+                        <div className="text-slate-700 dark-subtext mb-[16px]" style={{ fontSize: '13.5px', lineHeight: 1.55 }}>
+                            Möchten Sie Ihre hinterlegte Karte wirklich entfernen? Die automatische Abbuchung wird dadurch deaktiviert.
+                        </div>
+                        <div className="flex justify-end gap-[8px]">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmRemoveOpen(false)}
+                                className="bg-white dark:bg-[#111111] text-slate-600 dark-header-text border border-slate-300 dark:border-[#2e2e2e] px-[14px] py-[7px] rounded-lg text-[13px] font-semibold cursor-pointer"
+                            >
+                                Abbrechen
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleRemoveCard}
+                                disabled={cardActionLoading}
+                                className="btn-color-hover bg-[#C8102E] text-white border-none px-[16px] py-[7px] rounded-lg text-[13px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                                Entfernen
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

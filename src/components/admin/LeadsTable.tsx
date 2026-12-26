@@ -716,9 +716,9 @@ export default function LeadsTable({ initialLeads, masters }: { initialLeads: Le
                             </button>
                         </div>
                         <div className="p-6">
-                            <p className="text-[15px] font-medium text-white mb-6 text-center">
+                            <div className="text-[15px] font-medium mb-6 text-center" style={{ color: '#ffffff' }}>
                                 Möchten Sie diesen Lead wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-                            </p>
+                            </div>
                             <div className="flex justify-center gap-3">
                                 <button 
                                     onClick={() => setDeletingId(null)}

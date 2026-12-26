@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import NoticeModal from '@/components/ui/NoticeModal';
 
 interface MasterInfo {
     firma: string | null;
@@ -41,6 +42,7 @@ export default function KundenDashboard() {
     const [editingLead, setEditingLead] = useState<Lead | null>(null);
     const [editForm, setEditForm] = useState({ name: '', telefon: '', termin_time: '' });
     const [saving, setSaving] = useState(false);
+    const [noticeModal, setNoticeModal] = useState<{ title: string; message: string } | null>(null);
     const router = useRouter();
     const supabase = createClient();
 
@@ -124,7 +126,11 @@ export default function KundenDashboard() {
             }));
             setEditingLead(null);
         } catch (err) {
-            alert('Fehler beim Speichern der Daten. Bitte versuchen Sie es erneut.');
+            setEditingLead(null);
+            setNoticeModal({
+                title: 'Hinweis',
+                message: 'Fehler beim Speichern der Daten. Bitte versuchen Sie es erneut.',
+            });
         } finally {
             setSaving(false);
         }
@@ -307,6 +313,13 @@ export default function KundenDashboard() {
                     </div>
                 </div>
             )}
+
+            <NoticeModal
+                open={Boolean(noticeModal)}
+                title={noticeModal?.title}
+                message={noticeModal?.message || ''}
+                onClose={() => setNoticeModal(null)}
+            />
         </div>
     );
 }

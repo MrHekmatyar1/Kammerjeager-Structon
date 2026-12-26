@@ -275,9 +275,9 @@ export default function MastersTable({ initialMasters }: { initialMasters: any[]
                             </button>
                         </div>
                         <div className="p-6">
-                            <p className="text-sm text-slate-300 mb-4">
+                            <div className="text-sm mb-4" style={{ color: '#e2e8f0' }}>
                                 Wie viele Tage sollen die Leads für diesen Partner kostenlos sein?
-                            </p>
+                            </div>
                             <select 
                                 value={freeLeadsDays} 
                                 onChange={e => setFreeLeadsDays(Number(e.target.value))}
@@ -321,9 +321,9 @@ export default function MastersTable({ initialMasters }: { initialMasters: any[]
                             </button>
                         </div>
                         <div className="p-6">
-                            <p className="text-[15px] font-medium text-white mb-6 text-center">
+                            <div className="text-[15px] font-medium mb-6 text-center" style={{ color: '#ffffff' }}>
                                 Möchten Sie diesen Meister wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-                            </p>
+                            </div>
                             <div className="flex justify-center gap-3">
                                 <button 
                                     onClick={() => setDeletingId(null)}
