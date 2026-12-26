@@ -4,6 +4,10 @@ import { sendClientStatusUpdate, sendCompletionLinkEmail } from '@/lib/email/res
 import { getLeadPricing } from '@/lib/pricing';
 import { isB2BLead, isMasterInArea } from '@/lib/partnerMatching';
 import { verifyEmailAcceptToken } from '@/lib/security';
+import {
+    chargePartnerCardOffSession,
+    planPartnerPayment,
+} from '@/lib/stripe/partnerBilling';
 
 // One-click accept from partner email (HMAC-signed token + atomic first-come, first-served claim)
 const supabaseAdmin = () => createClient(
@@ -31,7 +35,7 @@ export async function GET(req: NextRequest) {
 
         const { data: master } = await supabase
             .from('masters')
-            .select('id, name, email, credits, billing_model, plz_bereiche, is_active')
+            .select('id, user_id, name, firma, email, credits, billing_model, plz_bereiche, is_active')
             .eq('id', masterId)
             .maybeSingle();
 
@@ -66,9 +70,13 @@ export async function GET(req: NextRequest) {
         );
         const deductAmount = pricing.type === 'fixed' ? pricing.numericValue : 0;
 
-        if (deductAmount > 0 && (master.credits || 0) < deductAmount) {
+        const paymentPlan = await planPartnerPayment(supabase, master, deductAmount);
+        if (!paymentPlan.canPay) {
             return NextResponse.redirect(new URL('/dashboard/billing?error=insufficient_funds', req.url));
         }
+
+        const originalStatus = lead.status;
+        const originalMasterId = lead.master_id;
 
         // Atomic claim: only the first click wins
         let claimQuery = supabase
@@ -100,10 +108,45 @@ export async function GET(req: NextRequest) {
             return NextResponse.redirect(new URL('/dashboard?taken=true', req.url));
         }
 
-        if (deductAmount > 0) {
+        // Charge saved card after winning atomic claim (rollback lead on decline)
+        if (paymentPlan.cardAmountToCharge > 0 && paymentPlan.card) {
+            const charge = await chargePartnerCardOffSession({
+                card: paymentPlan.card,
+                amountEur: paymentPlan.cardAmountToCharge,
+                description: `Kammerjäger Structon Lead #${lead.id} (${lead.schaedling || 'Auftrag'}, PLZ ${lead.plz})`,
+                receiptEmail: master.email || undefined,
+                metadata: {
+                    type: 'lead_accept',
+                    lead_id: String(lead.id),
+                    master_id: String(master.id),
+                    lead_price_eur: String(paymentPlan.totalEur),
+                    credits_used_eur: String(paymentPlan.creditsToUse),
+                },
+                idempotencyKey: `lead-accept-${lead.id}-m${master.id}-${claimedLead.accepted_at}`,
+            });
+
+            if (!charge.success) {
+                await supabase
+                    .from('leads')
+                    .update({
+                        status: originalStatus,
+                        master_id: originalMasterId,
+                        accepted_at: null,
+                    })
+                    .eq('id', leadId)
+                    .eq('master_id', master.id)
+                    .eq('status', 'angenommen');
+
+                const reason = encodeURIComponent(charge.errorCode || 'card_declined');
+                return NextResponse.redirect(new URL(`/dashboard/billing?error=card_failed&reason=${reason}`, req.url));
+            }
+        }
+
+        if (paymentPlan.creditsToUse > 0) {
+            const newCredits = Math.round(((Number(master.credits) || 0) - paymentPlan.creditsToUse) * 100) / 100;
             await supabase
                 .from('masters')
-                .update({ credits: (master.credits || 0) - deductAmount })
+                .update({ credits: newCredits })
                 .eq('id', master.id);
         }
 

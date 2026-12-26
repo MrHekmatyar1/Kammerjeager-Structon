@@ -40,7 +40,7 @@ export default function PartnerAgbContent() {
                         (1) Die Vergütung für übermittelte Kundenanfragen erfolgt abhängig vom Schädling und der individuellen Vereinbarung entweder als <strong>Fixpreis pro Lead</strong> oder als <strong>prozentuale Provision</strong> auf den Netto-Endkundenumsatz.
                     </p>
                     <p className="mt-2">
-                        (2) <strong>Fixpreis-Modell:</strong> Die Gebühr (z.B. für Mäuse, Ratten, Schaben) wird sofort bei Annahme des Leads im Portal fällig und über ein Prepaid-Guthaben (Credits) oder nachträgliche Rechnungsstellung abgerechnet.
+                        (2) <strong>Fixpreis-Modell:</strong> Die Gebühr (z.B. für Mäuse, Ratten, Schaben) wird sofort bei Annahme des Leads im Portal fällig und über das Plattform-Guthaben (Credits) oder – sofern hinterlegt – automatisch über die bei Stripe gespeicherte Zahlungskarte des Partners abgerechnet.
                     </p>
                     <p className="mt-2">
                         (3) <strong>Provisions-Modell:</strong> Bei Anfragen ohne fest kalkulierbaren Preis (z.B. Beratung, unbekannter Schädling) fällt eine prozentuale Provision (i.d.R. 20%) an. Diese wird nach Abschluss des Auftrags auf Basis des vom Partner im Portal eingetragenen Rechnungsbetrags berechnet.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { stripe } from '@/lib/stripe/server';
+import { getOrCreateStripeCustomer } from '@/lib/stripe/partnerBilling';
 import { createClient } from '@supabase/supabase-js';
 import { findMasterForUser } from '@/lib/security';
 import { SITE } from '@/lib/site.config';
@@ -27,17 +28,20 @@ export async function POST(req: NextRequest) {
         }
 
         const supabase = supabaseAdmin();
-        const { data: master } = await findMasterForUser(supabase, user, 'id, email, name');
+        const { data: master } = await findMasterForUser(supabase, user, 'id, user_id, email, name, firma');
 
         if (!master) {
             return NextResponse.json({ error: 'Partner-Profil nicht gefunden' }, { status: 404 });
         }
+
+        const customer = await getOrCreateStripeCustomer(supabase, master, user);
 
         // Never trust the client Host header in production
         const origin = process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : SITE.url;
 
         const session = await stripe.checkout.sessions.create({
             payment_method_types: ['card', 'paypal'],
+            locale: 'de',
             line_items: [
                 {
                     price_data: {
@@ -54,7 +58,7 @@ export async function POST(req: NextRequest) {
             mode: 'payment',
             success_url: `${origin}/dashboard/billing?success=true`,
             cancel_url: `${origin}/dashboard/billing?canceled=true`,
-            customer_email: master.email || user.email,
+            customer: customer.id,
             client_reference_id: master.id.toString(),
             metadata: {
                 master_id: master.id.toString(),

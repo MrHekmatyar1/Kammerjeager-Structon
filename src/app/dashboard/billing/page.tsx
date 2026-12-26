@@ -2,12 +2,50 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { CreditCard, AlertCircle, CheckCircle2, Settings } from 'lucide-react';
+import { CreditCard, AlertCircle, CheckCircle2, Settings, ShieldCheck, Trash2, RefreshCw } from 'lucide-react';
 
 const PRESET_AMOUNTS = [50, 100, 250];
 
+interface PublicCardInfo {
+    connected: boolean;
+    autoCharge: boolean;
+    brand: string | null;
+    last4: string | null;
+    expMonth: number | null;
+    expYear: number | null;
+}
+
+function formatBrand(brand: string | null): string {
+    if (!brand) return 'Karte';
+    const map: Record<string, string> = {
+        visa: 'Visa',
+        mastercard: 'Mastercard',
+        amex: 'American Express',
+        discover: 'Discover',
+        diners: 'Diners Club',
+        jcb: 'JCB',
+        unionpay: 'UnionPay',
+    };
+    return map[brand.toLowerCase()] || brand.toUpperCase();
+}
+
+function formatCardFailReason(reason: string | null): string {
+    switch (reason) {
+        case 'authentication_required':
+            return 'Ihre Bank verlangt eine 3D-Secure-Freigabe. Bitte hinterlegen Sie Ihre Karte erneut oder laden Sie Guthaben auf.';
+        case 'insufficient_funds':
+            return 'Kartenzahlung abgelehnt (nicht genügend Deckung). Bitte nutzen Sie eine andere Karte oder laden Sie Guthaben auf.';
+        case 'expired_card':
+            return 'Ihre hinterlegte Karte ist abgelaufen. Bitte aktualisieren Sie Ihre Karte oder laden Sie Guthaben auf.';
+        default:
+            return 'Die automatische Abbuchung Ihrer Karte ist fehlgeschlagen. Bitte prüfen Sie Ihre Karte oder laden Sie Guthaben auf.';
+    }
+}
+
 export default function DashboardBilling() {
     const [buying, setBuying] = useState(false);
+    const [cardLoading, setCardLoading] = useState(true);
+    const [cardActionLoading, setCardActionLoading] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState<{ type: 'success' | 'info' | 'error'; text: string } | null>(null);
@@ -15,16 +53,59 @@ export default function DashboardBilling() {
     const [billingModel, setBillingModel] = useState<string>('commission');
     const [customAmount, setCustomAmount] = useState<number | ''>('');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [card, setCard] = useState<PublicCardInfo>({
+        connected: false,
+        autoCharge: false,
+        brand: null,
+        last4: null,
+        expMonth: null,
+        expYear: null,
+    });
 
     useEffect(() => {
+        let setupSessionId: string | null = null;
+
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
-            if (params.get('success') === 'true') {
-                setNotice({ type: 'success', text: 'Zahlung erfolgreich! Ihr Guthaben wurde Ihrem Konto gutgeschrieben.' });
+            const cardSetup = params.get('card_setup');
+            const sessionId = params.get('session_id');
+            const errParam = params.get('error');
+
+            if (cardSetup === 'success') {
+                setupSessionId = sessionId;
+                setNotice({
+                    type: 'success',
+                    text: 'Ihre Karte wurde erfolgreich über Stripe hinterlegt. Die automatische Abbuchung ist jetzt aktiv.',
+                });
+            } else if (cardSetup === 'canceled') {
+                setNotice({
+                    type: 'info',
+                    text: 'Karten-Einrichtung abgebrochen. Es wurde keine Karte gespeichert.',
+                });
+            } else if (params.get('success') === 'true') {
+                setNotice({
+                    type: 'success',
+                    text: 'Zahlung erfolgreich! Ihr Guthaben wurde Ihrem Konto gutgeschrieben.',
+                });
             } else if (params.get('canceled') === 'true') {
-                setNotice({ type: 'info', text: 'Aufladung abgebrochen. Es wurde nichts abgebucht.' });
-            } else if (params.get('error') === 'insufficient_funds') {
-                setNotice({ type: 'error', text: 'Nicht genügend Guthaben für diesen Auftrag. Bitte laden Sie Ihr Konto auf.' });
+                setNotice({
+                    type: 'info',
+                    text: 'Aufladung abgebrochen. Es wurde nichts abgebucht.',
+                });
+            } else if (errParam === 'insufficient_funds') {
+                setNotice({
+                    type: 'error',
+                    text: 'Nicht genügend Guthaben für diesen Auftrag. Laden Sie Ihr Konto auf oder hinterlegen Sie eine Karte für die automatische Abbuchung.',
+                });
+            } else if (errParam === 'card_failed') {
+                setNotice({
+                    type: 'error',
+                    text: formatCardFailReason(params.get('reason')),
+                });
+            }
+
+            if (params.toString()) {
+                window.history.replaceState({}, '', '/dashboard/billing');
             }
         }
 
@@ -45,7 +126,30 @@ export default function DashboardBilling() {
             }
         };
 
+        const fetchCard = async () => {
+            try {
+                const url = setupSessionId
+                    ? `/api/stripe/card?session_id=${encodeURIComponent(setupSessionId)}`
+                    : '/api/stripe/card';
+                const res = await fetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.card) {
+                        setCard(data.card);
+                    }
+                    if (setupSessionId && data.synced === false && data.syncError) {
+                        setNotice({ type: 'error', text: data.syncError });
+                    }
+                }
+            } catch (err) {
+                console.error('[billing] Failed to load saved card:', err);
+            } finally {
+                setCardLoading(false);
+            }
+        };
+
         fetchAccount();
+        fetchCard();
     }, []);
 
     const handleBuy = async (amount: number) => {
@@ -76,6 +180,77 @@ export default function DashboardBilling() {
         }
     };
 
+    const handleConnectCard = async () => {
+        try {
+            setCardActionLoading(true);
+            setError('');
+            const res = await fetch('/api/stripe/setup-card', { method: 'POST' });
+            const data = await res.json();
+            if (data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data.error || 'Karten-Einrichtung konnte nicht gestartet werden.');
+            }
+        } catch (err: any) {
+            setError(err.message || 'Fehler bei der Verbindung zu Stripe.');
+            setCardActionLoading(false);
+        }
+    };
+
+    const handleToggleAutoCharge = async () => {
+        try {
+            setCardActionLoading(true);
+            setError('');
+            const nextState = !card.autoCharge;
+            const res = await fetch('/api/stripe/card', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ autoCharge: nextState }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Einstellung konnte nicht gespeichert werden.');
+            }
+            setCard(data.card);
+            setNotice({
+                type: 'info',
+                text: nextState
+                    ? 'Automatische Abbuchung wurde wieder aktiviert.'
+                    : 'Automatische Abbuchung wurde pausiert. Aufträge werden nur noch über Ihr Guthaben abgerechnet.',
+            });
+        } catch (err: any) {
+            setError(err.message || 'Fehler beim Speichern.');
+        } finally {
+            setCardActionLoading(false);
+        }
+    };
+
+    const handleRemoveCard = async () => {
+        const confirmed = window.confirm(
+            'Möchten Sie die hinterlegte Karte wirklich entfernen? Die automatische Abbuchung wird dadurch deaktiviert.'
+        );
+        if (!confirmed) return;
+
+        try {
+            setCardActionLoading(true);
+            setError('');
+            const res = await fetch('/api/stripe/card', { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Karte konnte nicht entfernt werden.');
+            }
+            setCard(data.card);
+            setNotice({
+                type: 'info',
+                text: 'Ihre hinterlegte Karte wurde entfernt.',
+            });
+        } catch (err: any) {
+            setError(err.message || 'Fehler beim Entfernen der Karte.');
+        } finally {
+            setCardActionLoading(false);
+        }
+    };
+
     const isPayPerLead = billingModel === 'pay_per_lead';
 
     return (
@@ -84,7 +259,7 @@ export default function DashboardBilling() {
                 Abrechnung
             </h1>
             <p className="text-slate-500 dark-subtext text-[15px] mb-[28px]">
-                Verwalten Sie Ihr Guthaben und Ihr aktives Abrechnungsmodell.
+                Verwalten Sie Ihre automatische Kartenzahlung, Ihr Guthaben und Ihr aktives Abrechnungsmodell.
             </p>
 
             {notice && (
@@ -117,6 +292,127 @@ export default function DashboardBilling() {
                 </div>
             )}
 
+            {/* Saved Card / Automatic Lead Charging via Stripe */}
+            <div className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[12px] p-[24px] mb-[24px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.08)]">
+                <div className="flex items-start justify-between gap-[16px] flex-wrap mb-[14px]">
+                    <div>
+                        <div className="text-[12px] font-bold uppercase tracking-[0.08em] text-slate-400 dark-subtext mb-[6px]">
+                            Automatische Abbuchung (Stripe)
+                        </div>
+                        <div className="text-[20px] font-black text-slate-900 dark-header-text leading-tight">
+                            Hinterlegte Zahlungskarte
+                        </div>
+                    </div>
+                    {!cardLoading && (
+                        <span
+                            className={`text-[12px] font-bold px-[11px] py-[4px] rounded-full border ${
+                                card.connected && card.autoCharge
+                                    ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-400 border-green-200 dark:border-green-900'
+                                    : card.connected
+                                        ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900'
+                                        : 'bg-slate-100 dark:bg-[#1a1a1a] text-slate-600 dark-subtext border-slate-300 dark:border-[#2a2a2a]'
+                            }`}
+                        >
+                            {card.connected
+                                ? (card.autoCharge ? 'Auto-Abbuchung aktiv' : 'Pausiert')
+                                : 'Keine Karte hinterlegt'}
+                        </span>
+                    )}
+                </div>
+
+                {cardLoading ? (
+                    <div className="text-[13px] text-slate-400 dark-subtext py-[8px]">
+                        Zahlungsmittel wird geladen...
+                    </div>
+                ) : card.connected ? (
+                    <div className="grid gap-[16px]">
+                        <div className="bg-slate-50 dark:bg-[#161616] border border-slate-200 dark:border-[#2a2a2a] rounded-[10px] px-[16px] py-[14px] flex items-center justify-between gap-[16px] flex-wrap">
+                            <div className="flex items-center gap-[12px]">
+                                <div className="w-[40px] h-[40px] rounded-[8px] bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] flex items-center justify-center text-slate-700 dark-header-text shrink-0">
+                                    <CreditCard className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <div className="text-[15px] font-bold text-slate-900 dark-header-text">
+                                        {formatBrand(card.brand)} · •••• {card.last4}
+                                    </div>
+                                    <div className="text-[12px] text-slate-500 dark-subtext">
+                                        {card.expMonth && card.expYear
+                                            ? `Gültig bis ${String(card.expMonth).padStart(2, '0')}/${card.expYear}`
+                                            : 'Gespeichert über Stripe'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <label className="flex items-center gap-[10px] cursor-pointer select-none">
+                                <div className="relative">
+                                    <input
+                                        type="checkbox"
+                                        className="sr-only"
+                                        checked={card.autoCharge}
+                                        disabled={cardActionLoading}
+                                        onChange={handleToggleAutoCharge}
+                                    />
+                                    <div className={`w-[44px] h-[22px] rounded-full transition-colors duration-200 ${card.autoCharge ? 'bg-[#C8102E]' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                                    <div
+                                        className="absolute top-[2px] w-[18px] h-[18px] rounded-full bg-white shadow transition-all duration-200"
+                                        style={{ left: card.autoCharge ? '24px' : '2px' }}
+                                    />
+                                </div>
+                                <span className="text-[13px] font-semibold text-slate-700 dark-header-text">
+                                    {card.autoCharge ? 'Automatisch abbuchen' : 'Pausiert'}
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="text-[13px] text-slate-500 dark-subtext leading-[1.6]">
+                            Bei Annahme eines Fixpreis-Auftrags (oder Abschluss eines Provisions-Auftrags) wird zuerst vorhandenes Plattform-Guthaben genutzt. Reicht das Guthaben nicht aus, wird der offene Betrag automatisch von dieser Karte über Stripe abgebucht.
+                        </div>
+
+                        <div className="flex items-center gap-[10px] flex-wrap">
+                            <button
+                                type="button"
+                                disabled={cardActionLoading}
+                                onClick={handleConnectCard}
+                                className="bg-white dark:bg-[#161616] text-slate-900 dark-header-text border border-slate-300 dark:border-[#2a2a2a] hover:bg-slate-50 dark:hover:bg-[#222222] px-[14px] py-[9px] rounded-[8px] text-[13px] font-semibold cursor-pointer flex items-center gap-[7px] transition-colors disabled:opacity-50"
+                            >
+                                <RefreshCw className="w-4 h-4" />
+                                Karte ändern
+                            </button>
+                            <button
+                                type="button"
+                                disabled={cardActionLoading}
+                                onClick={handleRemoveCard}
+                                className="bg-white dark:bg-[#161616] text-slate-500 dark-subtext border border-slate-200 dark:border-[#2a2a2a] hover:text-red-600 hover:border-red-300 dark:hover:text-red-400 px-[14px] py-[9px] rounded-[8px] text-[13px] font-semibold cursor-pointer flex items-center gap-[7px] transition-colors disabled:opacity-50"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                                Karte entfernen
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex items-center justify-between gap-[20px] flex-wrap">
+                        <div className="flex-1 min-w-[260px]">
+                            <div className="text-[13px] text-slate-500 dark-subtext leading-[1.6] mb-[10px]">
+                                Verbinden Sie einmalig Ihre Kredit- oder Debitkarte sicher über Stripe. Sobald Sie einen Auftrag annehmen, wird die Gebühr automatisch abgebucht – ohne vorheriges manuelles Aufladen.
+                            </div>
+                            <div className="flex items-center gap-[6px] text-[12px] text-slate-400 dark-subtext">
+                                <ShieldCheck className="w-4 h-4 shrink-0 text-slate-500" />
+                                <span>Kartendaten werden ausschließlich verschlüsselt bei Stripe gespeichert (3D-Secure / PCI-DSS).</span>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            disabled={cardActionLoading}
+                            onClick={handleConnectCard}
+                            className="btn-color-hover bg-[#C8102E] text-white border-none px-[20px] py-[12px] rounded-[8px] text-[14px] font-bold cursor-pointer flex items-center justify-center gap-[8px] whitespace-nowrap disabled:opacity-50"
+                        >
+                            <CreditCard className="w-4 h-4" />
+                            {cardActionLoading ? 'Weiterleitung zu Stripe...' : 'Karte über Stripe verbinden'}
+                        </button>
+                    </div>
+                )}
+            </div>
+
             <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-[24px] mb-[36px]">
                 {/* Balance / Top-up via Stripe */}
                 <div className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[12px] p-[24px] flex flex-col justify-between shadow-[0_4px_6px_-1px_rgba(0,0,0,0.08)]">
@@ -129,7 +425,7 @@ export default function DashboardBilling() {
                             <span className="text-[18px] text-slate-400">€</span>
                         </div>
                         <div className="text-[13px] text-slate-500 dark-subtext leading-[1.6] mb-[20px]">
-                            Laden Sie Ihr Guthaben sicher über Stripe (Karte oder PayPal) auf. Bei Fixpreis-Aufträgen wird die Gebühr automatisch bei Annahme abgezogen.
+                            Optionales Prepaid-Guthaben über Stripe (Karte oder PayPal). Vorhandenes Guthaben wird immer vor Ihrer hinterlegten Karte genutzt.
                         </div>
                     </div>
 
@@ -150,7 +446,7 @@ export default function DashboardBilling() {
                         <button
                             type="button"
                             onClick={() => { setError(''); setIsModalOpen(true); }}
-                            className="btn-color-hover w-full bg-[#C8102E] text-white border-none p-[12px] rounded-[8px] text-[14px] font-bold cursor-pointer flex items-center justify-center gap-[8px]"
+                            className="w-full bg-slate-900 dark:bg-slate-800 text-white border border-transparent hover:bg-slate-800 dark:hover:bg-slate-700 p-[12px] rounded-[8px] text-[14px] font-bold cursor-pointer flex items-center justify-center gap-[8px] transition-colors"
                         >
                             <CreditCard className="w-4 h-4" />
                             Wunschbetrag aufladen
@@ -165,11 +461,11 @@ export default function DashboardBilling() {
                             Aktives Abrechnungsmodell
                         </div>
                         <div className="text-[22px] font-black text-slate-900 dark-header-text mb-[12px] leading-tight">
-                            {loading ? '…' : isPayPerLead ? 'Fixpreis pro Lead (Prepaid)' : 'Provision (20 %)'}
+                            {loading ? '…' : isPayPerLead ? 'Fixpreis pro Lead' : 'Provision (20 %)'}
                         </div>
                         <div className="text-[13px] text-slate-500 dark-subtext leading-[1.6] mb-[20px]">
                             {isPayPerLead
-                                ? 'Sie zahlen einen festen Betrag pro angenommenem Auftrag direkt aus Ihrem Guthaben – unabhängig vom späteren Rechnungsbetrag.'
+                                ? 'Sie zahlen einen festen Betrag pro angenommenem Auftrag – automatisch über Guthaben oder Ihre hinterlegte Karte.'
                                 : 'Sie zahlen nur bei erfolgreich abgeschlossenem Auftrag 20 % Provision auf den Netto-Rechnungsbetrag. Es gibt keine Grundgebühr.'}
                         </div>
                     </div>
@@ -186,7 +482,7 @@ export default function DashboardBilling() {
 
             <div className="text-[16px] font-bold text-slate-900 dark-header-text mb-[12px]">Hinweise zu Rechnungen</div>
             <div className="bg-white dark:bg-[#111111] border border-slate-300 dark:border-[#2a2a2a] rounded-[12px] p-[24px] text-slate-500 dark-subtext text-[14px] leading-[1.6] shadow-[0_2px_6px_rgba(0,0,0,0.05)]">
-                Zahlungsbelege für Aufladungen werden direkt über Stripe an Ihre hinterlegte E-Mail-Adresse gesendet. Bei Fragen zur Abrechnung wenden Sie sich jederzeit an{' '}
+                Zahlungsbelege für Aufladungen und automatische Kartenabbuchungen werden direkt über Stripe an Ihre hinterlegte E-Mail-Adresse gesendet. Bei Fragen zur Abrechnung wenden Sie sich jederzeit an{' '}
                 <a href="mailto:kontakt@kammerjaeger-structon.de" className="text-[#C8102E] font-semibold no-underline hover:underline">
                     kontakt@kammerjaeger-structon.de
                 </a>.

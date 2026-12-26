@@ -8,6 +8,10 @@ import { sendClientStatusUpdate, sendCompletionLinkEmail } from '@/lib/email/res
 import { getLeadPricing } from '@/lib/pricing';
 import { isB2BLead, isMasterInArea } from '@/lib/partnerMatching';
 import { findMasterForUser } from '@/lib/security';
+import {
+    chargePartnerCardOffSession,
+    planPartnerPayment,
+} from '@/lib/stripe/partnerBilling';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,7 +36,7 @@ export async function POST(req: NextRequest) {
         const { data: master } = await findMasterForUser(
             supabase,
             user,
-            'id, user_id, name, email, credits, billing_model, plz_bereiche, pests_handled, is_active'
+            'id, user_id, name, firma, email, credits, billing_model, plz_bereiche, pests_handled, is_active'
         );
 
         if (!master) {
@@ -90,12 +94,17 @@ export async function POST(req: NextRequest) {
         );
         const deductAmount = pricing.type === 'fixed' ? pricing.numericValue : 0;
 
-        if (deductAmount > 0 && (master.credits || 0) < deductAmount) {
+        // Zahlungsplan vor dem Claim prüfen (erst Guthaben, dann gespeicherte Stripe-Karte)
+        const paymentPlan = await planPartnerPayment(supabase, master, deductAmount, user);
+        if (!paymentPlan.canPay) {
             return NextResponse.json(
-                { error: `Nicht genügend Guthaben. Preis: ${deductAmount} €. Bitte laden Sie Ihr Konto auf.` },
+                { error: paymentPlan.error, code: paymentPlan.errorCode },
                 { status: 402 }
             );
         }
+
+        const originalStatus = lead.status;
+        const originalMasterId = lead.master_id;
 
         // Atomares Claim: nur erfolgreich, wenn der Lead in genau diesem Moment noch frei ist
         let claimQuery = supabase
@@ -130,11 +139,49 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        // Guthaben nur nach erfolgreichem Claim abbuchen
-        if (deductAmount > 0) {
+        // Erst nach gewonnenem Claim die Karte belasten (bei Fehler sofort Rollback)
+        if (paymentPlan.cardAmountToCharge > 0 && paymentPlan.card) {
+            const charge = await chargePartnerCardOffSession({
+                card: paymentPlan.card,
+                amountEur: paymentPlan.cardAmountToCharge,
+                description: `Kammerjäger Structon Lead #${lead.id} (${lead.schaedling || 'Auftrag'}, PLZ ${lead.plz})`,
+                receiptEmail: master.email || user.email,
+                metadata: {
+                    type: 'lead_accept',
+                    lead_id: String(lead.id),
+                    master_id: String(master.id),
+                    lead_price_eur: String(paymentPlan.totalEur),
+                    credits_used_eur: String(paymentPlan.creditsToUse),
+                },
+                idempotencyKey: `lead-accept-${lead.id}-m${master.id}-${claimedLead.accepted_at}`,
+            });
+
+            if (!charge.success) {
+                // Rollback: Lead wieder freigeben, da Kartenzahlung fehlgeschlagen ist
+                await supabase
+                    .from('leads')
+                    .update({
+                        status: originalStatus,
+                        master_id: originalMasterId,
+                        accepted_at: null,
+                    })
+                    .eq('id', leadId)
+                    .eq('master_id', master.id)
+                    .eq('status', 'angenommen');
+
+                return NextResponse.json(
+                    { error: charge.error, code: charge.errorCode },
+                    { status: 402 }
+                );
+            }
+        }
+
+        // Genutztes Plattform-Guthaben abbuchen
+        if (paymentPlan.creditsToUse > 0) {
+            const newCredits = Math.round(((Number(master.credits) || 0) - paymentPlan.creditsToUse) * 100) / 100;
             await supabase
                 .from('masters')
-                .update({ credits: (master.credits || 0) - deductAmount })
+                .update({ credits: newCredits })
                 .eq('id', master.id);
         }
 
@@ -153,7 +200,17 @@ export async function POST(req: NextRequest) {
             await sendCompletionLinkEmail(master.email, master.name || 'Partner', claimedLead);
         }
 
-        return NextResponse.json({ success: true, status: 'angenommen' });
+        return NextResponse.json({
+            success: true,
+            status: 'angenommen',
+            payment: {
+                totalEur: paymentPlan.totalEur,
+                creditsDeducted: paymentPlan.creditsToUse,
+                cardCharged: paymentPlan.cardAmountToCharge,
+                cardLast4: paymentPlan.card?.last4 || null,
+                cardBrand: paymentPlan.card?.brand || null,
+            },
+        });
     } catch (err) {
         console.error('[leads/accept] Error:', err);
         return NextResponse.json({ error: 'Server-Fehler.' }, { status: 500 });

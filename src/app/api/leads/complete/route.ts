@@ -7,6 +7,12 @@ import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { getLeadPricing } from '@/lib/pricing';
 import { findMasterForUser } from '@/lib/security';
+import {
+    chargePartnerCardOffSession,
+    formatEurDe,
+    planPartnerPayment,
+} from '@/lib/stripe/partnerBilling';
+import { escapeTelegramHtml as esc, notifyAdminTelegram } from '@/lib/telegram';
 
 const supabaseAdmin = () => createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,7 +35,11 @@ export async function POST(req: NextRequest) {
 
         const supabase = supabaseAdmin();
 
-        const { data: master } = await findMasterForUser(supabase, user, 'id, name, billing_model, credits');
+        const { data: master } = await findMasterForUser(
+            supabase,
+            user,
+            'id, user_id, name, firma, email, billing_model, credits'
+        );
 
         if (!master) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });
@@ -93,11 +103,61 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Fehler beim Abschließen.' }, { status: 500 });
         }
 
+        let creditsDeducted = 0;
+        let cardCharged = 0;
+        let cardLast4: string | null = null;
+        let cardChargeFailed = false;
+        let cardChargeError: string | undefined;
+
         if (commissionAmount > 0) {
-            await supabase
-                .from('masters')
-                .update({ credits: (master.credits || 0) - commissionAmount })
-                .eq('id', master.id);
+            const paymentPlan = await planPartnerPayment(supabase, master, commissionAmount, user);
+
+            if (paymentPlan.canPay && paymentPlan.cardAmountToCharge > 0 && paymentPlan.card) {
+                const charge = await chargePartnerCardOffSession({
+                    card: paymentPlan.card,
+                    amountEur: paymentPlan.cardAmountToCharge,
+                    description: `Kammerjäger Structon Provision Lead #${lead.id} (${lead.schaedling || 'Auftrag'}, PLZ ${lead.plz})`,
+                    receiptEmail: master.email || user.email,
+                    metadata: {
+                        type: 'lead_commission',
+                        lead_id: String(lead.id),
+                        master_id: String(master.id),
+                        invoice_amount_eur: String(amount),
+                        commission_eur: String(commissionAmount),
+                        credits_used_eur: String(paymentPlan.creditsToUse),
+                    },
+                    idempotencyKey: `lead-complete-${lead.id}-m${master.id}`,
+                });
+
+                if (charge.success) {
+                    cardCharged = paymentPlan.cardAmountToCharge;
+                    cardLast4 = paymentPlan.card.last4;
+                    creditsDeducted = paymentPlan.creditsToUse;
+                } else {
+                    // Auftrag bleibt abgeschlossen; offene Provision wird über das Guthabenkonto verbucht
+                    cardChargeFailed = true;
+                    cardChargeError = charge.error;
+                    creditsDeducted = commissionAmount;
+                    await notifyAdminTelegram(
+                        `<b>Auto-Abbuchung (Provision) fehlgeschlagen</b>\n\n` +
+                        `<b>Partner:</b> ${esc(master.firma || master.name || master.email || `#${master.id}`)}\n` +
+                        `<b>Lead #${esc(lead.id)}</b> · PLZ ${esc(lead.plz)}\n` +
+                        `<b>Provision:</b> ${esc(formatEurDe(commissionAmount))}\n` +
+                        `<b>Grund:</b> ${esc(charge.error || charge.errorCode || 'Abgelehnt')}\n` +
+                        `Betrag wurde als offener Saldo im Guthaben verbucht.`
+                    );
+                }
+            } else {
+                creditsDeducted = commissionAmount;
+            }
+
+            if (creditsDeducted > 0) {
+                const newCredits = Math.round(((Number(master.credits) || 0) - creditsDeducted) * 100) / 100;
+                await supabase
+                    .from('masters')
+                    .update({ credits: newCredits })
+                    .eq('id', master.id);
+            }
         }
 
         return NextResponse.json({
@@ -105,6 +165,12 @@ export async function POST(req: NextRequest) {
             invoiceAmount: amount,
             commissionAmount,
             commissionRate,
+            payment: {
+                creditsDeducted,
+                cardCharged,
+                cardLast4,
+            },
+            ...(cardChargeFailed ? { cardChargeFailed: true, cardChargeError } : {}),
         });
     } catch (err) {
         console.error('[leads/complete] Error:', err);

@@ -138,6 +138,17 @@ export default function DashboardOrders() {
             ));
             setClosingId(null);
             setInvoiceInput(prev => { const n = { ...prev }; delete n[leadId]; return n; });
+
+            if (data.cardChargeFailed) {
+                alert(
+                    `Auftrag abgeschlossen. Hinweis: ${data.cardChargeError || 'Die automatische Kartenabbuchung ist fehlgeschlagen.'} Die Provision wurde über Ihr Guthabenkonto verbucht.`
+                );
+            } else if (data.payment?.cardCharged > 0) {
+                const chargedStr = `${Number(data.payment.cardCharged).toFixed(2).replace('.', ',')} €`;
+                alert(
+                    `Auftrag abgeschlossen! ${chargedStr} Provision wurden automatisch über Ihre hinterlegte Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                );
+            }
         } catch {
             alert('Netzwerkfehler.');
         } finally {

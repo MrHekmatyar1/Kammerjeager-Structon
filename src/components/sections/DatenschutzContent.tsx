@@ -93,7 +93,7 @@ export default function DatenschutzContent() {
                 <div>
                     <h3 className="font-bold text-[#1E293B] mb-2 text-lg">7. Zahlungsabwicklung für Partner (Stripe)</h3>
                     <p>
-                        Für Aufladungen von Plattform-Guthaben durch gewerbliche Partner nutzen wir den Zahlungsdienstleister Stripe Payments Europe, Ltd., 1 Grand Canal Street Lower, Grand Canal Dock, Dublin, Irland. Zahlungsdaten (z. B. Karten- oder PayPal-Daten) werden direkt durch Stripe verarbeitet; wir speichern keine vollständigen Kartendaten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+                        Für Aufladungen von Plattform-Guthaben sowie optionale automatische Abbuchungen bei Auftragsannahme oder -abschluss durch gewerbliche Partner nutzen wir den Zahlungsdienstleister Stripe Payments Europe, Ltd., 1 Grand Canal Street Lower, Grand Canal Dock, Dublin, Irland. Zahlungsdaten (z. B. Karten- oder PayPal-Daten) werden direkt durch Stripe verarbeitet und dort bei einer Hinterlegung für Folgeabbuchungen verschlüsselt gespeichert; wir speichern keine vollständigen Kartendaten. Hinterlegte Karten können jederzeit im Partner-Portal entfernt werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
                     </p>
                 </div>
 

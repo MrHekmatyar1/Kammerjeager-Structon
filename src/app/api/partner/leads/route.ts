@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
         const { data: master, error: masterError } = await findMasterForUser(
             supabase,
             user,
-            'id, user_id, name, email, billing_model, plz_bereiche, pests_handled, is_active'
+            'id, user_id, name, email, billing_model, credits, plz_bereiche, pests_handled, is_active'
         );
 
         if (masterError) {

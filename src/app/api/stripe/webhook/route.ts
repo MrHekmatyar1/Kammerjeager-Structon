@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe/server';
+import { finalizeCardSetupSession } from '@/lib/stripe/partnerBilling';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseAdmin = () => createClient(
@@ -34,6 +35,22 @@ export async function POST(req: NextRequest) {
     if (event.type === 'checkout.session.completed') {
         const session = event.data.object as any;
 
+        // 1. Saved card setup (Stripe Checkout mode: 'setup')
+        if (session.mode === 'setup') {
+            try {
+                const supabase = supabaseAdmin();
+                await finalizeCardSetupSession(supabase, session.id);
+                processedEventIds.add(event.id);
+                if (processedEventIds.size > 2000) processedEventIds.clear();
+                console.log(`[stripe/webhook] Saved default payment method from setup session ${session.id}`);
+                return NextResponse.json({ received: true, setup: true });
+            } catch (err: any) {
+                console.error('[stripe/webhook] Card setup finalization failed:', err?.message || err);
+                return NextResponse.json({ error: 'Setup finalization failed' }, { status: 500 });
+            }
+        }
+
+        // 2. Prepaid credits top-up (Stripe Checkout mode: 'payment')
         // Only credit if Stripe actually confirmed payment
         if (session.payment_status !== 'paid') {
             return NextResponse.json({ received: true, skipped: 'unpaid' });

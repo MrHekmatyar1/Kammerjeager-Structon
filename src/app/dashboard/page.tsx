@@ -7,7 +7,19 @@
 // ==========================================
 
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { getLeadPricing } from '@/lib/pricing';
+
+interface PublicCardInfo {
+    connected: boolean;
+    autoCharge: boolean;
+    brand: string | null;
+    last4: string | null;
+}
+
+function formatEur(n: number): string {
+    return `${(Math.round(n * 100) / 100).toFixed(2).replace('.', ',')} €`;
+}
 
 interface Lead {
     id: number;
@@ -55,6 +67,8 @@ export default function DashboardMarketplace() {
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [billingModel, setBillingModel] = useState<string>('commission');
+    const [credits, setCredits] = useState<number>(0);
+    const [savedCard, setSavedCard] = useState<PublicCardInfo | null>(null);
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
     const [actionLoading, setActionLoading] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
@@ -80,6 +94,9 @@ export default function DashboardMarketplace() {
             if (master?.billing_model) {
                 setBillingModel(master.billing_model);
             }
+            if (master && typeof master.credits !== 'undefined') {
+                setCredits(Number(master.credits) || 0);
+            }
         } catch {
             setError('Netzwerkfehler. Bitte Seite neu laden.');
         } finally {
@@ -89,6 +106,12 @@ export default function DashboardMarketplace() {
 
     useEffect(() => {
         loadLeads();
+        fetch('/api/stripe/card')
+            .then(r => (r.ok ? r.json() : null))
+            .then(d => {
+                if (d?.card) setSavedCard(d.card);
+            })
+            .catch(() => {});
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
             if (params.get('taken') === 'true') {
@@ -138,7 +161,24 @@ export default function DashboardMarketplace() {
             setLeads(prev => prev.filter(l => l.id !== selectedLead.id));
             setSelectedLead(null);
             setAgreed(false);
-            alert('Auftrag erfolgreich angenommen! Sie finden ihn unter "Meine Aufträge".');
+            if (data.payment?.creditsDeducted > 0) {
+                setCredits(prev => Math.round((prev - data.payment.creditsDeducted) * 100) / 100);
+            }
+            if (data.payment?.cardCharged > 0 && data.payment?.creditsDeducted > 0) {
+                alert(
+                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.creditsDeducted)} Guthaben + ${formatEur(data.payment.cardCharged)} automatisch per Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                );
+            } else if (data.payment?.cardCharged > 0) {
+                alert(
+                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.cardCharged)} wurden automatisch von Ihrer hinterlegten Karte (•••• ${data.payment.cardLast4 || ''}) abgebucht.`
+                );
+            } else if (data.payment?.creditsDeducted > 0) {
+                alert(
+                    `Auftrag erfolgreich angenommen! ${formatEur(data.payment.creditsDeducted)} wurden von Ihrem Guthaben abgebucht.`
+                );
+            } else {
+                alert('Auftrag erfolgreich angenommen! Sie finden ihn unter "Meine Aufträge".');
+            }
         } catch {
             alert('Netzwerkfehler. Bitte versuchen Sie es erneut.');
         } finally {
@@ -338,6 +378,45 @@ export default function DashboardMarketplace() {
                                     Bei Barzahlungen unter Umgehung des Systems oder Falschangaben wird eine <strong>Vertragsstrafe von 280 € + entgangene Provision</strong> fällig.
                                 </div>
                             </div>
+                            {(() => {
+                                const modalPricing = getLeadPricing(
+                                    selectedLead.schaedling,
+                                    billingModel,
+                                    selectedLead.billing_override_type,
+                                    selectedLead.billing_override_value
+                                );
+                                if (modalPricing.type !== 'fixed') return null;
+                                const price = modalPricing.numericValue;
+                                const usable = Math.max(0, credits);
+                                const remaining = Math.max(0, Math.round((price - usable) * 100) / 100);
+                                const canAutoCard = Boolean(savedCard?.connected && savedCard?.autoCharge);
+
+                                if (remaining === 0) {
+                                    return (
+                                        <div className="text-[12px] text-slate-600 dark-subtext bg-slate-50 dark:bg-[#161616] border border-slate-200 dark:border-[#2a2a2a] rounded-[7px] px-[10px] py-[7px] mb-[10px]">
+                                            Gebühr bei Annahme: <strong className="text-slate-900 dark-header-text">{formatEur(price)}</strong> (vom Plattform-Guthaben)
+                                        </div>
+                                    );
+                                }
+                                if (canAutoCard) {
+                                    return (
+                                        <div className="text-[12px] text-slate-600 dark-subtext bg-slate-50 dark:bg-[#161616] border border-slate-200 dark:border-[#2a2a2a] rounded-[7px] px-[10px] py-[7px] mb-[10px]">
+                                            Gebühr bei Annahme: <strong className="text-slate-900 dark-header-text">{formatEur(price)}</strong>{' '}
+                                            {usable > 0
+                                                ? `(${formatEur(usable)} Guthaben + ${formatEur(remaining)} automatisch per Karte •••• ${savedCard?.last4 || ''})`
+                                                : `(automatische Abbuchung per Karte •••• ${savedCard?.last4 || ''})`}
+                                        </div>
+                                    );
+                                }
+                                return (
+                                    <div className="text-[12px] text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900 rounded-[7px] px-[10px] py-[7px] mb-[10px]">
+                                        Nicht genügend Guthaben ({formatEur(usable)} / {formatEur(price)}).{' '}
+                                        <Link href="/dashboard/billing" className="font-bold underline text-inherit">
+                                            Karte verbinden oder Guthaben aufladen →
+                                        </Link>
+                                    </div>
+                                );
+                            })()}
                             <label className="flex items-start gap-[8px] cursor-pointer">
                                 <input
                                     type="checkbox"
