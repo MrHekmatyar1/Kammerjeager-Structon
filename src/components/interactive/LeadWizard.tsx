@@ -632,7 +632,7 @@ export default function LeadWizard({ onSuccess }: { onSuccess?: () => void } = {
 
                         <div>
                             <p style={{ fontSize: '12px', color: '#999', lineHeight: 1.7, marginBottom: '20px' }}>
-                                Mit dem Klick auf „Absenden" stimme ich zu, dass Kammerjäger-Zentrale mich unter der angegebenen Nummer per Telefon oder E-Mail kontaktieren darf.{' '}
+                                Mit dem Klick auf „Absenden" stimme ich zu, dass Kammerjäger Structon mich unter der angegebenen Nummer per Telefon oder E-Mail kontaktieren darf.{' '}
                                 Ich habe die <a href="/datenschutz" target="_blank" style={{ color: '#C8102E', textDecoration: 'underline' }}>Datenschutzerklärung</a> gelesen.
                             </p>
                             <button type="submit" disabled={loading} className="btn-color-hover" style={{

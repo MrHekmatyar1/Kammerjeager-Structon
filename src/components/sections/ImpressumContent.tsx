@@ -20,7 +20,7 @@ export default function ImpressumContent() {
                 <div>
                     <p>Angaben gemäß § 5 DDG:</p>
                     <p className="mt-4">
-                        Kammerjeager-Structon<br />
+                        Kammerjäger Structon<br />
                         Drakestr 30<br />
                         12205 Berlin
                     </p>

@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import { SITE } from '@/lib/site.config';
 
 export default function DatenschutzContent() {
     const router = useRouter();
@@ -8,7 +9,7 @@ export default function DatenschutzContent() {
     return (
         <div className="w-full max-w-[800px] text-[#374151] relative">
             <div className="flex items-center justify-between gap-4 mb-10 border-b border-slate-100 pb-4">
-                <h1 
+                <h1
                     className="text-4xl md:text-5xl font-black text-[#1E293B] uppercase tracking-tight m-0"
                     style={{ fontFamily: "'Barlow Condensed', sans-serif" }}
                 >
@@ -36,55 +37,90 @@ export default function DatenschutzContent() {
                 </div>
 
                 <div>
-                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">2. Allgemeine Hinweise und Pflichtinformationen</h3>
-                    <p className="mb-2"><strong>Datenschutz</strong></p>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">2. Verantwortliche Stelle</h3>
                     <p>
-                        Die Betreiber dieser Seiten nehmen den Schutz Ihrer persönlichen Daten sehr ernst. Wir behandeln Ihre personenbezogenen Daten vertraulich und entsprechend der gesetzlichen Datenschutzvorschriften (DSGVO) sowie dieser Datenschutzerklärung.
-                        Wenn Sie diese Website benutzen, werden verschiedene personenbezogene Daten erhoben. 
+                        Die Betreiber dieser Seiten nehmen den Schutz Ihrer persönlichen Daten sehr ernst. Wir behandeln Ihre personenbezogenen Daten vertraulich und entsprechend der gesetzlichen Datenschutzvorschriften (DSGVO, BDSG, TDDDG) sowie dieser Datenschutzerklärung.
                     </p>
-                    
-                    <p className="mt-4 mb-2"><strong>Hinweis zur verantwortlichen Stelle</strong></p>
-                    <p>Die verantwortliche Stelle für die Datenverarbeitung auf dieser Website ist:</p>
+                    <p className="mt-4 mb-2"><strong>Verantwortliche Stelle für die Datenverarbeitung:</strong></p>
                     <p className="mt-2 font-medium">
-                        Kammerjeager-Structon (Einzelunternehmen)<br />
+                        {SITE.name} (Einzelunternehmen)<br />
                         Yehor Kalchuk<br />
                         Drakestr 30<br />
                         12205 Berlin<br />
                         <br />
-                        Telefon: 0151 12345678<br />
-                        E-Mail: kontakt@kammerjaeger-structon.de
+                        Telefon: {SITE.phone}<br />
+                        E-Mail: {SITE.emailContact}
                     </p>
                 </div>
 
                 <div>
-                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">3. Datenerfassung auf dieser Website (Formulare & ChatBot)</h3>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">3. Hosting &amp; Server-Log-Dateien (Vercel)</h3>
                     <p>
-                        Wenn Sie uns per Kontaktformular, Lead-Assistent oder über unseren ChatBot Anfragen zukommen lassen, werden Ihre Angaben inklusive der von Ihnen dort angegebenen Kontaktdaten zwecks Bearbeitung der Anfrage und für den Fall von Anschlussfragen bei uns gespeichert. 
-                        Die Verarbeitung dieser Daten erfolgt auf Grundlage von Art. 6 Abs. 1 lit. b DSGVO, sofern Ihre Anfrage mit der Erfüllung eines Vertrags zusammenhängt oder zur Durchführung vorvertraglicher Maßnahmen erforderlich ist.
-                    </p>
-                </div>
-
-                <div>
-                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">4. Weitergabe von Daten an Subunternehmer / Partner (Vermittlung)</h3>
-                    <p>
-                        Kammerjäger Structon fungiert primär als Vermittlungsplattform. Zur Erledigung der von Ihnen angefragten Schädlingsbekämpfungsdienstleistungen geben wir die dafür notwendigen Daten (wie Name, Telefonnummer, Adresse, Postleitzahl und Art des Schädlings) an regionale, zertifizierte Partner-Unternehmen weiter.
+                        Diese Website wird bei Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA, gehostet. Beim Aufruf unserer Seiten erhebt und speichert der Hoster automatisch Informationen in sogenannten Server-Log-Dateien (Browsertyp und -version, Betriebssystem, Referrer URL, Hostname des zugreifenden Rechners, Uhrzeit der Serveranfrage, IP-Adresse).
                     </p>
                     <p className="mt-2">
-                        Diese Weitergabe erfolgt ausschließlich zum Zweck der Vertragsanbahnung und Erfüllung der angefragten Dienstleistung. Rechtsgrundlage hierfür ist Art. 6 Abs. 1 lit. b DSGVO. Unsere Partnerunternehmen sind rechtlich zur Einhaltung der Datenschutzvorgaben (DSGVO) verpflichtet und dürfen Ihre Daten ausschließlich zur Bearbeitung Ihres Auftrags nutzen.
+                        Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der technisch fehlerfreien und sicheren Bereitstellung der Website). Eine Datenübermittlung in die USA erfolgt auf Grundlage geeigneter Garantien (EU-US Data Privacy Framework bzw. Standardvertragsklauseln).
                     </p>
                 </div>
 
                 <div>
-                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">5. Server-Log-Dateien</h3>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">4. Datenerfassung über Formulare, ChatBot &amp; Vermittlung</h3>
                     <p>
-                        Der Provider der Seiten erhebt und speichert automatisch Informationen in so genannten Server-Log-Dateien, die Ihr Browser automatisch übermittelt. Dies sind: Browsertyp und Browserversion, verwendetes Betriebssystem, Referrer URL, Hostname des zugreifenden Rechners, Uhrzeit der Serveranfrage, IP-Adresse. Eine Zusammenführung dieser Daten mit anderen Datenquellen wird nicht vorgenommen.
+                        Wenn Sie uns über den Lead-Assistenten, Kontaktformulare oder den ChatBot eine Anfrage senden, verarbeiten wir Ihre Angaben (z. B. Name, Telefonnummer, E-Mail-Adresse, Postleitzahl, Anschrift, Art und Umfang des Befalls) zur Bearbeitung Ihrer Anfrage und zur Vermittlung an geeignete regionale Fachbetriebe. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (vorvertragliche Maßnahmen / Vertragserfüllung).
+                    </p>
+                    <p className="mt-2">
+                        Kammerjäger Structon fungiert als Vermittlungsplattform. Im Rahmen der Auftragsvermittlung werden zunächst allgemeine Auftragsdaten (Postleitzahl, Schädlingsart, Objekt- und Befallsdaten) aktiven Fachbetrieben in Ihrem Umkreis angezeigt. Erst nachdem ein Fachbetrieb Ihren Auftrag annimmt, erhält dieser Ihre Kontaktdaten (Name, Telefonnummer, E-Mail, Adresse), um mit Ihnen den Termin zu vereinbaren.
                     </p>
                 </div>
 
                 <div>
-                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">6. Ihre Rechte (Auskunft, Löschung, Berichtigung)</h3>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">5. Datenbank, Benutzerkonten &amp; Authentifizierung (Supabase)</h3>
                     <p>
-                        Sie haben im Rahmen der geltenden gesetzlichen Bestimmungen jederzeit das Recht auf unentgeltliche Auskunft über Ihre gespeicherten personenbezogenen Daten, deren Herkunft und Empfänger und den Zweck der Datenverarbeitung und ggf. ein Recht auf Berichtigung, Sperrung oder Löschung dieser Daten. Hierzu sowie zu weiteren Fragen zum Thema personenbezogene Daten können Sie sich jederzeit unter der im Impressum angegebenen Adresse an uns wenden.
+                        Zur Speicherung von Anfragen, Kunden- und Partnerkonten sowie zur Authentifizierung (E-Mail/Passwort und optional Google-Login) nutzen wir Supabase (Supabase Inc.). Die Verarbeitung erfolgt auf Grundlage von Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Portals und der Vermittlung) sowie Art. 6 Abs. 1 lit. f DSGVO (sicherer Betrieb).
+                    </p>
+                </div>
+
+                <div>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">6. Partner-Bewerbung &amp; Prüfung von Nachweisen</h3>
+                    <p>
+                        Wenn Sie sich als Schädlingsbekämpfungs-Partner bewerben, erheben wir neben Ihren Kontakt- und Unternehmensdaten auch die hochgeladenen Nachweise (Gewerbeanmeldung, Sachkundenachweis, Betriebshaftpflichtversicherung). Diese Dokumente werden in einem nicht-öffentlichen, zugriffsgeschützten Speicherbereich abgelegt und ausschließlich zur manuellen Prüfung Ihrer Berechtigung vor Freischaltung des Partnerkontos verwendet.
+                    </p>
+                    <p className="mt-2">
+                        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Anbahnung und Durchführung der Partnerschaft). Bei Ablehnung einer Bewerbung oder Beendigung der Partnerschaft werden die Unterlagen gelöscht, sofern keine gesetzlichen Aufbewahrungspflichten entgegenstehen.
+                    </p>
+                </div>
+
+                <div>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">7. Zahlungsabwicklung für Partner (Stripe)</h3>
+                    <p>
+                        Für Aufladungen von Plattform-Guthaben durch gewerbliche Partner nutzen wir den Zahlungsdienstleister Stripe Payments Europe, Ltd., 1 Grand Canal Street Lower, Grand Canal Dock, Dublin, Irland. Zahlungsdaten (z. B. Karten- oder PayPal-Daten) werden direkt durch Stripe verarbeitet; wir speichern keine vollständigen Kartendaten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+                    </p>
+                </div>
+
+                <div>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">8. E-Mail-Versand &amp; Benachrichtigungen (Resend &amp; Telegram)</h3>
+                    <p>
+                        Für transaktionale E-Mails (z. B. Eingangsbestätigungen, Statusmeldungen an Kunden und Auftragsbenachrichtigungen an Partner) nutzen wir den E-Mail-Dienstleister Resend. Sofern Partner freiwillig eine Telegram Chat-ID hinterlegen, werden Auftragsbenachrichtigungen zusätzlich über die Telegram Bot API versendet (Art. 6 Abs. 1 lit. b bzw. lit. a DSGVO).
+                    </p>
+                </div>
+
+                <div>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">9. Cookies &amp; Webanalyse (Google Analytics 4)</h3>
+                    <p>
+                        Technisch notwendige Cookies (insbesondere für die Anmeldung in Kunden-, Partner- und Admin-Bereichen sowie die Speicherung Ihrer Cookie-Auswahl) setzen wir auf Grundlage von § 25 Abs. 2 Nr. 2 TDDDG und Art. 6 Abs. 1 lit. f DSGVO ein.
+                    </p>
+                    <p className="mt-2">
+                        Sofern Sie über unseren Cookie-Hinweis ausdrücklich einwilligen (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG), verwenden wir Google Analytics 4 (Google Ireland Limited) zur statistischen Auswertung der Website-Nutzung mit aktivierter IP-Anonymisierung. Ohne Ihre Zustimmung wird Google Analytics nicht geladen. Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen, indem Sie die gespeicherten Website-Daten in Ihrem Browser löschen.
+                    </p>
+                </div>
+
+                <div>
+                    <h3 className="font-bold text-[#1E293B] mb-2 text-lg">10. Ihre Rechte &amp; Beschwerderecht</h3>
+                    <p>
+                        Sie haben jederzeit das Recht auf unentgeltliche Auskunft über Ihre gespeicherten personenbezogenen Daten (Art. 15 DSGVO), auf Berichtigung (Art. 16 DSGVO), Löschung (Art. 17 DSGVO), Einschränkung der Verarbeitung (Art. 18 DSGVO), Datenübertragbarkeit (Art. 20 DSGVO) sowie auf Widerspruch gegen Verarbeitungen auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO (Art. 21 DSGVO). Zudem steht Ihnen ein Beschwerderecht bei der zuständigen Datenschutz-Aufsichtsbehörde zu.
+                    </p>
+                    <p className="mt-2">
+                        Wenden Sie sich zur Wahrnehmung Ihrer Rechte jederzeit an: <strong>{SITE.emailContact}</strong>.
                     </p>
                 </div>
             </div>

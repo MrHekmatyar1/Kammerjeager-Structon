@@ -5,7 +5,7 @@ import Footer from '@/components/layout/Footer';
 import PartnerAgbContent from '@/components/sections/PartnerAgbContent';
 
 export const metadata: Metadata = {
-    title: 'AGB für Partner | Kammerjäger-Zentrale',
+    title: 'AGB für Partner | Kammerjäger Structon',
     description: 'Allgemeine Geschäftsbedingungen für unsere Partnerunternehmen und Schädlingsbekämpfer.',
 };
 

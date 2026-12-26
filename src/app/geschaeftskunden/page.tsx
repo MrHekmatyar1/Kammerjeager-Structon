@@ -489,7 +489,7 @@ function KontaktForm() {
 
                 <div>
                     <p style={{ fontSize: '12px', color: '#999', lineHeight: 1.6, marginBottom: '18px' }}>
-                        Mit dem Klick auf „Anfrage absenden" stimme ich zu, dass Kammerjäger-Zentrale mich unter der angegebenen Nummer per Telefon oder E-Mail kontaktieren darf.{' '}
+                        Mit dem Klick auf „Anfrage absenden" stimme ich zu, dass Kammerjäger Structon mich unter der angegebenen Nummer per Telefon oder E-Mail kontaktieren darf.{' '}
                         Ich habe die <a href="/datenschutz" target="_blank" style={{ color: '#C8102E', textDecoration: 'underline' }}>Datenschutzerklärung</a> gelesen.
                     </p>
                     <button

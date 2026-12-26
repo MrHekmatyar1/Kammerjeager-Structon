@@ -4,7 +4,7 @@ import AdminNav from '@/components/admin/AdminNav';
 import { ADMIN_EMAIL } from '@/lib/security';
 
 export const metadata = {
-    title: 'CRM - Kammerjaeger-Zentrale',
+    title: 'CRM - Kammerjäger Structon',
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
