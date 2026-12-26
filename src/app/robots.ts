@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         '/api/',       // Закрываем системные API
         '/admin/',     // Закрываем админку
         '/kunden/',    // Закрываем клиентский кабинет
+        '/auth/',      // Закрываем служебные страницы авторизации и сброса пароля
       ],
     },
     sitemap: 'https://kammerjaeger-structon.de/sitemap.xml',

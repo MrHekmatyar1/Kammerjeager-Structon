@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
-type AuthState = 'select' | 'login' | 'register';
+type AuthState = 'select' | 'login' | 'register' | 'forgot';
 
 export default function AuthModal() {
     const [open, setOpen] = useState(false);
@@ -156,7 +156,11 @@ export default function AuthModal() {
                             <div style={{ padding: '36px 24px' }}>
                                 {view !== 'select' && (
                                     <button
-                                        onClick={() => setView('select')}
+                                        onClick={() => {
+                                            setError('');
+                                            setSuccess(false);
+                                            setView(view === 'forgot' ? 'login' : 'select');
+                                        }}
                                         disabled={loading}
                                         style={{
                                             position: 'absolute', top: '16px', left: '16px',
@@ -171,13 +175,17 @@ export default function AuthModal() {
                                 )}
 
                                 <p style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.16em', color: '#C8102E', textTransform: 'uppercase', textAlign: 'center', marginBottom: '8px' }}>
-                                    {view === 'select' ? 'Login & Registrierung' : role === 'partner' ? 'Für Partner' : 'Für Kunden'}
+                                    {view === 'select' ? 'Login & Registrierung' : view === 'forgot' ? 'Passwort zurücksetzen' : role === 'partner' ? 'Für Partner' : 'Für Kunden'}
                                 </p>
                                 <h2 style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 'clamp(1.6rem,5vw,2.2rem)', fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', textAlign: 'center', marginBottom: '6px', lineHeight: 1.0, letterSpacing: '-0.02em' }}>
-                                    {view === 'select' ? 'Mein Konto' : view === 'login' ? 'Anmelden' : 'Registrieren'}
+                                    {view === 'select' ? 'Mein Konto' : view === 'login' ? 'Anmelden' : view === 'register' ? 'Registrieren' : 'Passwort vergessen'}
                                 </h2>
                                 <p style={{ fontSize: '13px', color: '#94a3b8', textAlign: 'center', marginBottom: '32px' }}>
-                                    {view === 'select' ? 'Bitte wählen Sie Ihren Kontotyp aus' : 'Geben Sie Ihre Daten ein'}
+                                    {view === 'select'
+                                        ? 'Bitte wählen Sie Ihren Kontotyp aus'
+                                        : view === 'forgot'
+                                            ? 'Wir senden Ihnen einen Link zum Zurücksetzen per E-Mail'
+                                            : 'Geben Sie Ihre Daten ein'}
                                 </p>
 
                                 {view === 'select' ? (
@@ -255,6 +263,47 @@ export default function AuthModal() {
                                             </button>
                                         </div>
                                     </div>
+                                ) : view === 'forgot' ? (
+                                    <form onSubmit={async (e) => {
+                                        e.preventDefault();
+                                        setLoading(true);
+                                        setError('');
+                                        setSuccess(false);
+
+                                        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+                                            redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+                                        });
+                                        if (error) setError(error.message);
+                                        else setSuccess(true);
+                                        setLoading(false);
+                                    }}>
+                                        {error && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: '12px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px' }}>{error}</div>}
+                                        {success && (
+                                            <div style={{ background: '#f0fdf4', color: '#15803d', padding: '12px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px', lineHeight: 1.5 }}>
+                                                Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir Ihnen einen Link zum Zurücksetzen gesendet. Bitte prüfen Sie auch Ihren Spam-Ordner.
+                                            </div>
+                                        )}
+
+                                        <div style={{ marginBottom: '20px' }}>
+                                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '6px' }}>E-Mail Adresse</label>
+                                            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="am-input" placeholder="ihre@email.de" />
+                                        </div>
+
+                                        <button type="submit" disabled={loading} className="btn-color-hover" style={{
+                                            width: '100%', background: '#C8102E', color: '#fff', padding: '14px', borderRadius: '8px',
+                                            fontSize: '15px', fontWeight: 700, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+                                            opacity: loading ? 0.7 : 1, fontFamily: 'inherit'
+                                        }}>
+                                            {loading ? 'Wird gesendet...' : 'Link zum Zurücksetzen senden'}
+                                        </button>
+
+                                        <div style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px', color: '#64748b' }}>
+                                            Passwort wieder eingefallen?{' '}
+                                            <button type="button" onClick={() => { setView('login'); setError(''); setSuccess(false); }} style={{ background: 'none', border: 'none', color: '#C8102E', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
+                                                Anmelden
+                                            </button>
+                                        </div>
+                                    </form>
                                 ) : (
                                     <form onSubmit={async (e) => {
                                         e.preventDefault();
@@ -321,7 +370,18 @@ export default function AuthModal() {
                                                 <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="am-input" placeholder="ihre@email.de" />
                                             </div>
                                             <div>
-                                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '6px' }}>Passwort</label>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', margin: 0 }}>Passwort</label>
+                                                    {view === 'login' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setView('forgot'); setError(''); setSuccess(false); }}
+                                                            style={{ background: 'none', border: 'none', color: '#C8102E', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}
+                                                        >
+                                                            Passwort vergessen?
+                                                        </button>
+                                                    )}
+                                                </div>
                                                 <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="am-input" />
                                             </div>
                                         </div>
