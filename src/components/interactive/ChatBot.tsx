@@ -4,6 +4,7 @@
 // Плавающий чат — простой бот на правилах, без внешнего API
 
 import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface Message {
     id: number;
@@ -13,55 +14,106 @@ interface Message {
     options?: string[];
 }
 
-function getBotResponse(input: string): { text: string; options?: string[] } {
-    const lower = input.toLowerCase();
+const INITIAL_OPTIONS = [
+    'Hilfe bei der Schädlingsbekämpfung',
+    'Preise & Kosten',
+    'Notdienst (24h)',
+    'Online Termin buchen',
+    'Häufige Fragen',
+];
 
-    // 1. Kakerlaken flow (instead of termites)
-    if (lower.includes('kakerlakenbekämpfung')) {
+function getBotResponse(input: string): { text: string; options?: string[]; action?: 'quiz' | 'auth' | 'faq' | 'preise' | 'notdienst' } {
+    const lower = input.toLowerCase().trim();
+
+    if (lower.includes('online termin') || lower.includes('termin buchen') || lower.includes('jetzt anfragen')) {
         return {
-            text: 'Wir können Ihnen auf jeden Fall dabei helfen.\n\nSind Sie Neukunde oder bereits Bestandskunde?',
-            options: ['Neukunde', 'Bestandskunde']
+            text: 'Ich öffne direkt unser Anfrageformular – in unter 2 Minuten erhalten aktive Fachbetriebe in Ihrer Umgebung Ihre Anfrage.',
+            action: 'quiz',
+            options: ['Preise & Kosten', 'Häufige Fragen'],
         };
     }
 
-    if (lower === 'neukunde' || lower.includes('neu')) {
+    if (lower.includes('häufige fragen') || lower === 'faq' || lower.includes('alle fragen')) {
         return {
-            text: 'Willkommen! Bitte geben Sie Ihre Postleitzahl ein, damit wir Ihnen Experten in Ihrer Nähe zuweisen können.',
+            text: 'Ich leite Sie zu unserer Übersicht mit allen häufigen Fragen (Einsatzzeit, Kosten, Haustiere, Diskretion) weiter.',
+            action: 'faq',
+            options: ['Online Termin buchen', 'Preise & Kosten'],
         };
     }
 
-    if (lower.includes('bestand')) {
+    if (lower.includes('preis') || lower.includes('kosten') || lower.includes('teuer')) {
         return {
-            text: 'Willkommen zurück! Bitte geben Sie Ihre Kundennummer oder Postleitzahl ein, um fortzufahren.',
+            text: 'Unsere Anfrage ist kostenlos und unverbindlich. Die genauen Kosten richten sich nach Schädlingsart, Fläche und Befallsstärke – vor Beginn nennt Ihnen der Fachbetrieb einen klaren Preis.\n\nIch öffne unsere Preisübersicht für Sie.',
+            action: 'preise',
+            options: ['Online Termin buchen', 'Notdienst (24h)'],
         };
     }
 
-    // 2. Schädlingsbekämpfung flow
-    if (lower.includes('hilfe bei der schädlingsbekämpfung')) {
+    if (lower.includes('notdienst') || lower.includes('schnell') || lower.includes('dringend') || lower.includes('heute')) {
         return {
-            text: 'Welcher Schädling bereitet Ihnen Probleme?',
-            options: ['Ratten & Mäuse', 'Wespen', 'Ameisen', 'Bettwanzen', 'Andere Schädlinge']
+            text: 'Bei akutem Befall reagieren lokale Fachbetriebe meist innerhalb von 24 Stunden, in dringenden Fällen oft noch am selben Tag.',
+            action: 'notdienst',
+            options: ['Online Termin buchen', 'Preise & Kosten'],
         };
     }
 
-    // 3. Other generic flows (Rechnung, Termin, etc)
+    if (lower.includes('ja, zum portal') || lower.includes('anmelden') || lower.includes('login') || lower.includes('konto')) {
+        return {
+            text: 'Ich öffne das Anmeldefenster für Ihr Kunden- oder Partnerkonto.',
+            action: 'auth',
+            options: ['Online Termin buchen', 'Häufige Fragen'],
+        };
+    }
+
     if (lower.includes('rechnung') || lower.includes('bezahlen')) {
         return {
-            text: 'Um Ihre Rechnung zu bezahlen oder einzusehen, benötigen wir Ihre Kundennummer. Möchten Sie zum Portal weitergeleitet werden?',
-            options: ['Ja, zum Portal', 'Nein, danke']
+            text: 'Ihre Aufträge und Details finden Sie jederzeit im Kunden- bzw. Partnerportal. Möchten Sie das Anmeldefenster öffnen?',
+            options: ['Ja, zum Portal', 'Online Termin buchen'],
         };
     }
 
-    // Default fallback to main menu
+    // 5-digit German PLZ entered
+    if (/^\d{5}$/.test(lower) || /\b\d{5}\b/.test(lower)) {
+        const plz = lower.match(/\b\d{5}\b/)?.[0] || lower;
+        return {
+            text: `Vielen Dank! Für die PLZ ${plz} können Sie direkt online anfragen – Ihre Anfrage geht sofort an aktive Fachbetriebe in Ihrem Umkreis.`,
+            options: ['Online Termin buchen', 'Preise & Kosten'],
+        };
+    }
+
+    // Specific pest selected or typed
+    if (/(ratte|maus|mäuse|wespe|hornisse|ameise|bettwanze|schabe|kakerlake|floh|flöhe|marder|taube|motte|silberfisch|andere schädling)/.test(lower)) {
+        return {
+            text: 'Dabei helfen unsere geprüften regionalen Fachbetriebe schnell und diskret. Starten Sie einfach die kurze Online-Anfrage (ca. 2 Minuten, kostenlos & unverbindlich) oder sehen Sie sich vorab unsere Richtwerte an.',
+            options: ['Online Termin buchen', 'Preise & Kosten', 'Notdienst (24h)'],
+        };
+    }
+
+    if (lower.includes('hilfe bei der schädlingsbekämpfung') || lower.includes('schädling')) {
+        return {
+            text: 'Welcher Schädling bereitet Ihnen Probleme?',
+            options: ['Ratten & Mäuse', 'Wespen', 'Bettwanzen', 'Schaben / Kakerlaken', 'Ameisen', 'Andere Schädlinge'],
+        };
+    }
+
+    if (lower.includes('neukunde') || lower.includes('bestand')) {
+        return {
+            text: 'Geben Sie gerne Ihre 5-stellige Postleitzahl ein oder starten Sie direkt unsere Online-Anfrage.',
+            options: ['Online Termin buchen', 'Ja, zum Portal'],
+        };
+    }
+
+    if (lower.includes('haustier') || lower.includes('hund') || lower.includes('katze') || lower.includes('kind')) {
+        return {
+            text: 'Fachbetriebe nutzen zugelassene Präparate und geschlossene Köderstationen. Genaue Hinweise zur Sicherheit für Kinder und Haustiere finden Sie in unseren FAQ.',
+            action: 'faq',
+            options: ['Online Termin buchen', 'Häufige Fragen'],
+        };
+    }
+
     return {
-        text: 'Wie kann ich Ihnen heute helfen?\n\nBitte wählen Sie eine der folgenden Optionen:',
-        options: [
-            'Hilfe bei der Schädlingsbekämpfung',
-            'Kakerlakenbekämpfung benötigt',
-            'Rechnung bezahlen',
-            'Online Termin buchen',
-            'Häufige Fragen'
-        ]
+        text: 'Wie kann ich Ihnen heute helfen?\n\nWählen Sie einfach eine Option oder geben Sie Ihre Postleitzahl bzw. den Schädling ein:',
+        options: INITIAL_OPTIONS,
     };
 }
 
@@ -80,22 +132,16 @@ function ShieldIcon({ size = 16, color = '#fff' }: { size?: number; color?: stri
 }
 
 export default function ChatBot() {
+    const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
-    const [messages, setMessages] = useState<Message[]>([
-        {
-            id: 1,
-            text: 'Wie kann ich Ihnen heute helfen?\n\nBitte wählen Sie eine der folgenden Optionen:',
-            sender: 'bot',
-            time: getTime(),
-            options: [
-                'Hilfe bei der Schädlingsbekämpfung',
-                'Kakerlakenbekämpfung benötigt',
-                'Rechnung bezahlen',
-                'Online Termin buchen',
-                'Häufige Fragen'
-            ]
-        },
-    ]);
+    const makeInitialMsg = (): Message => ({
+        id: 1,
+        text: 'Wie kann ich Ihnen heute helfen?\n\nBitte wählen Sie eine der folgenden Optionen:',
+        sender: 'bot',
+        time: getTime(),
+        options: INITIAL_OPTIONS,
+    });
+    const [messages, setMessages] = useState<Message[]>([makeInitialMsg()]);
     const [input, setInput] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const [hasUnread, setHasUnread] = useState(false);
@@ -133,7 +179,21 @@ export default function ChatBot() {
             setIsTyping(false);
             setMessages(prev => [...prev, botMsg]);
             if (!isOpen) setHasUnread(true);
-        }, 800 + Math.random() * 400);
+
+            if (response.action === 'quiz') {
+                setIsOpen(false);
+                window.dispatchEvent(new CustomEvent('open-quiz-modal'));
+            } else if (response.action === 'auth') {
+                setIsOpen(false);
+                window.dispatchEvent(new CustomEvent('open-auth-modal'));
+            } else if (response.action === 'faq') {
+                router.push('/faq');
+            } else if (response.action === 'preise') {
+                router.push('/preise');
+            } else if (response.action === 'notdienst') {
+                router.push('/notdienst');
+            }
+        }, 450);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -191,9 +251,19 @@ export default function ChatBot() {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: '20px', lineHeight: 1 }}>…</button>
                         <button
+                            type="button"
+                            onClick={() => setMessages([makeInitialMsg()])}
+                            title="Chat zurücksetzen"
+                            aria-label="Chat zurücksetzen"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: '16px', lineHeight: 1, padding: '4px 6px' }}
+                        >
+                            ↻
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => setIsOpen(false)}
+                            aria-label="Chat schließen"
                             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', color: '#fff' }}
                         >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">

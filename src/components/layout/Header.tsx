@@ -18,17 +18,17 @@ import { Sun, Moon } from 'lucide-react';
 // Pest menu items — all scroll to the LeadWizard section on the home page
 // Список вредителей — все ведут на LeadWizard главной страницы
 const PESTS: { label: string; href: string }[] = [
-    { label: 'Wespen',     href: '/#anfrage' },
-    { label: 'Bettwanzen', href: '/#anfrage' },
-    { label: 'Ratten',     href: '/#anfrage' },
-    { label: 'Mäuse',      href: '/#anfrage' },
-    { label: 'Schaben',    href: '/#anfrage' },
-    { label: 'Ameisen',    href: '/#anfrage' },
+    { label: 'Wespen',     href: '/schaedlinge/wespennest-entfernen' },
+    { label: 'Bettwanzen', href: '/schaedlinge/bettwanzen-bekaempfen' },
+    { label: 'Ratten',     href: '/schaedlinge/ratten-bekaempfen' },
+    { label: 'Mäuse',      href: '/schaedlinge/maeuse-bekaempfen' },
+    { label: 'Schaben',    href: '/schaedlinge/schaben-bekaempfen' },
+    { label: 'Ameisen',    href: '/schaedlinge/ameisen-bekaempfen' },
+    { label: 'Marder',     href: '/schaedlinge/marder-vertreiben' },
+    { label: 'Tauben',     href: '/schaedlinge/taubenabwehr' },
     { label: 'Motten',     href: '/#anfrage' },
     { label: 'Flöhe',      href: '/#anfrage' },
-    { label: 'Tauben',     href: '/#anfrage' },
     { label: 'Fliegen',    href: '/#anfrage' },
-    { label: 'Käfer',      href: '/#anfrage' },
     { label: 'Andere',     href: '/#anfrage' },
 ];
 
@@ -63,12 +63,12 @@ const MENUS: Record<string, {
         description: 'Wir vermitteln geprüfte Kammerjäger in ganz Deutschland.',
         links: [
             { label: 'Unser Team',               href: '/ueber-uns' },
-            { label: 'Unsere Mission',            href: '/ueber-uns' },
-            { label: 'Qualitätsstandards',        href: '/ueber-uns' },
+            { label: 'Preise & Transparenz',     href: '/preise' },
+            { label: 'Notdienst',                href: '/notdienst' },
+            { label: 'Häufige Fragen (FAQ)',     href: '/faq' },
             { label: 'Für Schädlingsbekämpfer',  href: '/fuer-schaedlingsbekaempfer' },
-            { label: 'Kontakt',                  href: '/ueber-uns' },
         ],
-        cta: 'Kontakt aufnehmen',
+        cta: 'Mehr über uns',
         href: '/ueber-uns',
     },
 };

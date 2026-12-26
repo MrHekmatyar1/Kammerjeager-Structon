@@ -112,17 +112,15 @@ export default function QuizModal() {
             `}</style>
 
             {/* Dark overlay — click on it to close */}
-            <div
-                className="qm-overlay"
-                onTouchEnd={(e) => {
-                    if (e.target === e.currentTarget) closeModal();
-                }}
-                onClick={(e) => {
-                    if (e.target === e.currentTarget) closeModal();
-                }}
-            >
-                {/* Scrollable inner wrapper */}
-                <div className="qm-scroll" ref={cardRef}>
+            <div className="qm-overlay">
+                {/* Scrollable inner wrapper — click on backdrop to close */}
+                <div
+                    className="qm-scroll"
+                    ref={cardRef}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) closeModal();
+                    }}
+                >
 
                     {/* White card — stops propagation so overlay doesn't close */}
                     <div

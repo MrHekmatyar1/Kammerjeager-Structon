@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import FAQ from '@/components/sections/FAQ';
 
@@ -531,10 +530,7 @@ function KontaktForm() {
 
 export default function GeschaeftskundenPage() {
     return (
-        <>
-            <Header />
-
-            <main className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
+        <div className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
 
                 {/* ── Hero ── */}
                 <section className="w-full flex justify-center relative bg-white overflow-hidden"
@@ -748,11 +744,7 @@ export default function GeschaeftskundenPage() {
                     />
                 </div>
 
-            </main>
-
-
-
             <Footer />
-        </>
+        </div>
     );
 }

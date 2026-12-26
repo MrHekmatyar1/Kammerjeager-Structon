@@ -1,15 +1,11 @@
 import React from 'react';
-import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import Image from 'next/image';
 
 export default function UeberUnsPage() {
     return (
-        <>
-            <Header />
-
-            <main style={{ paddingTop: '100px' }} className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
-                <section className="w-full flex justify-center py-16 px-6">
+        <div className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
+            <section className="w-full flex-grow flex justify-center py-12 md:py-16 px-6">
                     <div className="w-full max-w-[1200px] text-[#374151]">
                         <h1
                             className="text-5xl md:text-6xl font-black mb-16 text-[#1E293B] uppercase tracking-tight"
@@ -59,10 +55,8 @@ export default function UeberUnsPage() {
                         </div>
 
                     </div>
-                </section>
-            </main>
-
+            </section>
             <Footer />
-        </>
+        </div>
     );
 }

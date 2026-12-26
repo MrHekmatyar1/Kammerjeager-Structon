@@ -25,6 +25,7 @@ interface Lead {
 
 const STATUS_LABELS: Record<string, { text: string; bg: string; color: string; border: string }> = {
     neu: { text: 'Suche nach Partner...', bg: '#f8fafc', color: '#64748b', border: '#e2e8f0' },
+    unassigned: { text: 'Suche nach Partner...', bg: '#f8fafc', color: '#64748b', border: '#e2e8f0' },
     angenommen: { text: 'Partner gefunden', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
     kontaktiert: { text: 'Wird kontaktiert', bg: '#fefce8', color: '#854d0e', border: '#fde68a' },
     termin_vereinbart: { text: 'Termin vereinbart', bg: '#f0fdf4', color: '#166534', border: '#bbf7d0' },

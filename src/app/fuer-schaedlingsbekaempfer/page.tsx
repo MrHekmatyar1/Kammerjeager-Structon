@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import FAQ from '@/components/sections/FAQ';
 import { createClient } from '@/lib/supabase/client';
@@ -541,8 +540,7 @@ function PartnerForm() {
 export default function PartnerPage() {
     return (
         <div className="min-h-screen bg-white flex flex-col">
-            <Header />
-            <main style={{ paddingTop: '68px' }} className="flex-grow w-full">
+            <div className="flex-grow w-full">
 
 
                 {/* 1 ─ HERO SECTION */}
@@ -871,7 +869,7 @@ export default function PartnerPage() {
                     />
                 </div>
 
-            </main>
+            </div>
             <div style={{ marginTop: '-64px' }}>
                 <Footer />
             </div>

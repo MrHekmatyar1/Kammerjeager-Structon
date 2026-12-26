@@ -452,7 +452,7 @@ export default function DashboardOrders() {
                             <button 
                                 onClick={executeComplete}
                                 disabled={actionLoading !== null}
-                                className={`w-full text-white transition-colors py-[14px] rounded-lg font-bold text-[14px] uppercase tracking-wider ${actionLoading !== null ? 'bg-slate-400 dark:bg-slate-600' : 'bg-slate-300 hover:bg-slate-400 dark:bg-[#161616] dark:border dark:border-[#2a2a2a] dark:hover:bg-[#2a2a2a]'}`}
+                                className={`w-full text-white transition-colors py-[12px] rounded-lg font-bold text-[14px] uppercase tracking-wider border-none cursor-pointer ${actionLoading !== null ? 'bg-slate-400 dark:bg-slate-600 cursor-not-allowed' : 'btn-color-hover bg-[#C8102E]'}`}
                             >
                                 {actionLoading !== null ? 'Wird verarbeitet...' : 'Auftrag endgültig abschließen'}
                             </button>

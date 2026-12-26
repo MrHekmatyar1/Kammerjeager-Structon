@@ -1,5 +1,6 @@
-// POST /api/leads/complete — партнёр закрывает заказ с итоговой суммой
-// Сохраняет invoice_amount, вычисляет commission_amount (20%)
+// POST /api/leads/complete — Partner schließt einen Auftrag ab
+// Bei Provision (percentage): speichert invoice_amount und berechnet commission_amount
+// Bei Fixpreis / Kostenlos: erlaubt Abschluss ohne Rechnungsbetrag
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -14,7 +15,6 @@ const supabaseAdmin = () => createClient(
 
 export async function POST(req: NextRequest) {
     try {
-        // Проверка авторизации
         const serverClient = await createServerClient();
         const { data: { user } } = await serverClient.auth.getUser();
         if (!user) {
@@ -27,27 +27,20 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Lead-ID fehlt.' }, { status: 400 });
         }
 
-        const amount = parseFloat(invoiceAmount);
-        if (isNaN(amount) || amount <= 0) {
-            return NextResponse.json({ error: 'Ungültiger Rechnungsbetrag.' }, { status: 400 });
-        }
-
         const supabase = supabaseAdmin();
 
-        // Находим мастера
         const { data: master } = await findMasterForUser(supabase, user, 'id, name, billing_model, credits');
 
         if (!master) {
             return NextResponse.json({ error: 'Kein Partner-Profil gefunden.' }, { status: 403 });
         }
 
-        // Проверяем что лид принадлежит этому партнёру
         const { data: lead, error: fetchError } = await supabase
             .from('leads')
             .select('id, status, master_id, schaedling, plz, billing_override_type, billing_override_value')
             .eq('id', leadId)
             .eq('master_id', master.id)
-            .single();
+            .maybeSingle();
 
         if (fetchError || !lead) {
             return NextResponse.json({ error: 'Lead nicht gefunden.' }, { status: 404 });
@@ -61,16 +54,29 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Stornierte Aufträge können nicht abgeschlossen werden.' }, { status: 409 });
         }
 
-        const pricing = getLeadPricing(lead.schaedling, master.billing_model || 'pay_per_lead', lead.billing_override_type, lead.billing_override_value);
+        const pricing = getLeadPricing(
+            lead.schaedling,
+            master.billing_model || 'pay_per_lead',
+            lead.billing_override_type,
+            lead.billing_override_value
+        );
+
+        let amount = 0;
         let commissionRate = 0;
         let commissionAmount = 0;
 
         if (pricing.type === 'percentage') {
+            amount = parseFloat(invoiceAmount);
+            if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+                return NextResponse.json({ error: 'Ungültiger Rechnungsbetrag.' }, { status: 400 });
+            }
             commissionRate = pricing.numericValue;
             commissionAmount = Math.round(amount * commissionRate * 100) / 100;
+        } else {
+            const parsed = parseFloat(invoiceAmount);
+            amount = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
         }
 
-        // Обновляем лид
         const { error: updateError } = await supabase
             .from('leads')
             .update({
@@ -79,14 +85,14 @@ export async function POST(req: NextRequest) {
                 commission_amount: commissionAmount,
                 completed_at: new Date().toISOString(),
             })
-            .eq('id', leadId);
+            .eq('id', leadId)
+            .eq('master_id', master.id);
 
         if (updateError) {
             console.error('[complete] Update error:', updateError);
             return NextResponse.json({ error: 'Fehler beim Abschließen.' }, { status: 500 });
         }
 
-        // Deduct commission from master credits
         if (commissionAmount > 0) {
             await supabase
                 .from('masters')
@@ -98,7 +104,7 @@ export async function POST(req: NextRequest) {
             success: true,
             invoiceAmount: amount,
             commissionAmount,
-            commissionRate: commissionRate,
+            commissionRate,
         });
     } catch (err) {
         console.error('[leads/complete] Error:', err);

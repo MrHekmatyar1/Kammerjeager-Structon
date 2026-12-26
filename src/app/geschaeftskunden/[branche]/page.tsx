@@ -3,7 +3,6 @@
 import { notFound } from 'next/navigation';
 import { use, useRef, useState } from 'react';
 import Link from 'next/link';
-import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 
 const BRANCHES: Record<string, {
@@ -243,9 +242,7 @@ export default function BranchePage({ params }: { params: Promise<{ branche: str
     if (!data) notFound();
 
     return (
-        <>
-            <Header />
-            <main className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
+        <div className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
 
                 {/* ── Full-bleed Hero ── */}
                 <section className="relative w-full flex items-end overflow-hidden" style={{ height: 'calc(55vh + 68px)', minHeight: '420px' }}>
@@ -352,8 +349,7 @@ export default function BranchePage({ params }: { params: Promise<{ branche: str
                     </div>
                 </section>
 
-            </main>
             <Footer />
-        </>
+        </div>
     );
 }
