@@ -537,48 +537,49 @@ export default function GeschaeftskundenPage() {
             <main className="min-h-screen bg-white flex flex-col items-center w-full overflow-x-hidden">
 
                 {/* ── Hero ── */}
-                <section className="w-full flex justify-center relative bg-[#000] overflow-hidden"
+                <section className="w-full flex justify-center relative bg-white overflow-hidden"
                     style={{ 
                         padding: '168px 0 140px',
-                        backgroundImage: 'url(/b2b/b2b_main_hero.jpg)',
+                        backgroundImage: 'url(/b2b/b2b_main_hero.jpg?v=2)',
                         backgroundSize: 'cover',
                         backgroundPosition: 'right center',
                         backgroundRepeat: 'no-repeat'
                     }}
                 >
-                    {/* Optional subtle gradient overlay for text readability on mobile */}
-                    <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent"></div>
+                    {/* Light left fade for crisp readability — leaves the right side (technician) untouched */}
+                    <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                            background: 'linear-gradient(90deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.72) 38%, rgba(255,255,255,0.22) 54%, rgba(255,255,255,0) 64%)',
+                        }}
+                    />
                     
                     <div className="w-full max-w-[1200px] px-6 space-y-6 relative z-10">
                         <h1
-                            className="text-5xl md:text-7xl font-black leading-[1.05] uppercase tracking-tight"
+                            className="text-5xl md:text-7xl font-black leading-[1.02] uppercase tracking-tight max-w-[640px]"
                             style={{ 
                                 fontFamily: "'Barlow Condensed', sans-serif", 
                                 fontWeight: 900,
-                                textShadow: '0px 4px 20px rgba(0,0,0,0.9)'
                             }}
                         >
-                            <span className="block text-white">Für Unternehmen &amp; Gewerbe</span>
-                            <span className="block text-white">Professionelle</span>
-                            <span className="block text-white">Schädlings</span>
-                            <span className="block text-[#C8102E]" style={{ textShadow: '0px 2px 10px rgba(0,0,0,0.8)' }}>bekämpfung.</span>
+                            <span className="block text-[#1E293B]">Für Unternehmen &amp; Gewerbe</span>
+                            <span className="block text-[#1E293B]">Professionelle</span>
+                            <span className="block text-[#1E293B]">Schädlings</span>
+                            <span className="block text-[#C8102E]">bekämpfung.</span>
                         </h1>
 
                         <p 
-                            className="text-xl md:text-[22px] max-w-xl" 
+                            className="text-lg md:text-xl max-w-lg font-medium" 
                             style={{ 
-                                color: '#FFFFFF',
-                                fontFamily: "'Arial Black', 'Helvetica Black', sans-serif",
-                                fontWeight: 900,
-                                letterSpacing: '-0.5px',
-                                lineHeight: 1.4
+                                color: '#334155',
+                                lineHeight: 1.6,
                             }}
                         >
                             Maßgeschneiderte Lösungen für Gastronomie, Büros und Industrie.
                             Diskret, schnell und rechtssicher — täglich deutschlandweit.
                         </p>
 
-                        <div className="flex flex-row items-center gap-4 flex-wrap pt-4">
+                        <div className="flex flex-row items-center gap-4 flex-wrap pt-2">
                             <button
                                 className="bg-[#C8102E] btn-color-hover text-white rounded-none font-black uppercase whitespace-nowrap inline-flex items-center justify-center transition-all duration-200"
                                 style={{ fontSize: '14px', padding: '16px 42px', lineHeight: '1', border: 'none', cursor: 'pointer' }}
@@ -586,10 +587,10 @@ export default function GeschaeftskundenPage() {
                             >
                                 Jetzt anfragen
                             </button>
-                            <div className="flex items-center gap-3 pl-4 border-l border-white/20">
-                                <div className="text-center" style={{ textShadow: '0px 2px 10px rgba(0,0,0,0.8)' }}>
-                                    <div className="font-black text-2xl text-white">24/7</div>
-                                    <div className="text-[10px] text-gray-300 uppercase font-black tracking-widest">Service</div>
+                            <div className="flex items-center gap-3 pl-4 border-l border-slate-300">
+                                <div className="text-center">
+                                    <div className="font-black text-2xl text-[#1E293B]">24/7</div>
+                                    <div className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Service</div>
                                 </div>
                             </div>
                         </div>
